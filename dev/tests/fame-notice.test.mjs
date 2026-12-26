@@ -24,6 +24,12 @@ test('admired deeds are told with the title they bring, from Respected on', () =
   assert.equal(said[1][0], 'Due to your recent goodwill, the Arlam villagers recognize you as Renowned. There is hardly anybody left who does not look up to you.');
   assert.deepEqual(lines([[deed('Saved the children')]], { filled: false }), []);
 });
+test('a deed nobody is said to admire or condemn brings neither fame nor a notice', () => {
+  const plain = 'Deed: Robbed the granary | Among: Arlam villagers | Weight: major | Source: the miller', known = view([plain]);
+  assert.deepEqual([known.records[0].impact, known.turns], ['neutral', []]);
+  // Once the story says how it is seen, it counts.
+  assert.deepEqual(lines([plain, 'Changed: Robbed the granary | Seen as: condemned | Why: the elder spoke of it']), [['Distrusted', 'deeds']]);
+});
 test('one pane for each side when a reply did both, each with its own lines', () => {
   const turn = view([[deed('Saved the children'), 'Deed: Burned the mill | Among: Royal Knights | Seen as: condemned | Weight: major | Source: the miller']]).turns[0], green = renderFameNotice(turn), red = renderInfamyNotice(turn);
   assert.match(green, /^<div class="radiance-fame-notice">[^]*Respected/); assert.doesNotMatch(green, /Distrusted|children/);

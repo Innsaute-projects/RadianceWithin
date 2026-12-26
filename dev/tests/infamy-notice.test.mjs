@@ -105,10 +105,13 @@ test('groups and organizations that are many people, have an "of" in their name 
   // What is no organization makes no tie, and a remark is no part of its name.
   for (const [line, said] of [['Knight in training'], ['Agent of chaos'], ['Member of staff'], ['Agent | Organization: not specified'], ['Agent | Organization: independent'], ['Agent | Organization: none (freelance)'], ['Agent | Organization: Mathers household (servant)', 'the Mathers household'],
     ['Agent | Organization: Royal Knights, Lugunica', 'the Royal Knights'], ['Agent | Organization: "House Astrea"', 'House Astrea'], ['Knight of the Round Table, sworn in by Emilia', 'the Round Table'], ['Agent | Organization: Northern Watch', 'the Northern Watch']]) assert.equal(org(line), said, line);
+  // Whoever stands against an organization, or was one of theirs, is not one of theirs.
+  for (const line of ['Corwin Hale’s declared rival', 'Rival of Corwin Hale', 'Prisoner', 'Enemy of the order', 'Suspect in the assault', 'Wanted by the garrison', 'Former squire', 'Ex-knight', 'Duelist | Role: rival to their captain']) assert.equal(org(`${line} | Organization: Royal Knights`), undefined, line);
+  for (const line of ['Spy for the enemy', 'Member of a rival gang', 'Prisoner’s guard', 'Hunter of traitors', 'Target shooter', 'Expert tracker']) assert.equal(org(`${line} | Organization: Royal Knights`), 'the Royal Knights', line);
 });
 test('the organization and the view of a tie are asked for only while the notices need them', () => {
   const known = view([THEFT]);
-  assert.match(famePrompt(known, { notices: true }), /Known as: role or tie \| Type: [^|]+\| Organization: its name, if any \| Among: [^|]+\| Seen as: /);
+  assert.match(famePrompt(known, { notices: true }), /Known as: role or tie \| Type: [^|]+\| Organization: one [^|]+ belongs to or works with, if any \| Among: [^|]+\| Seen as: /);
   assert.doesNotMatch(famePrompt(known), /Organization/);
   const first = { audiences: [], records: [], started: false };
   assert.match(famePrompt(first, { notices: true }), /\| New: yes at its end when/);

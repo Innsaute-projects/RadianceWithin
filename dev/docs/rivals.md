@@ -36,6 +36,7 @@ Decline removes the proposed character and every draft/profile/grounding/portrai
 When a story reply brings a proposal, a notice asks for your answer under it: "Julius would like to become your rival. Will you accept their proposal?", with **Accept** and **Deny**, and "Check the Rivals Tab for more details" in small letters (`ui/rival-notice.js`, placed by `host-character-state.js`). It stands above every other notice: rivals, quests, Standing, Character State.
 
 - It is read from the proposals Rivals keeps anyway (`waiting()` in `native-rivals.js`), so the AI is asked for nothing more. Proposals you drafted yourself have none.
+- Who dies or makes peace before you answered withdraws the proposal (`isOver` in `ui/rivals-tracking.js`): `Name.Condition: dead` or `over`, `Name.Role: ally`, or `Name.Approach: friendship`. While somebody waits, the prompt says how to write it. It leaves no mark, so the same person may ask again later.
 - It stays under the reply that made the proposal until you answer, there or on the Rivals page. An id of a proposal is made from its reply, so the notice finds it again after messages were deleted or the person got another name (`proposedAt`).
 - An answer is saved by the same rules as on the Rivals page (`answerProposal` in `ui/rivals-own.js`): Accept locks the reference, Deny keeps only opaque marks. What the rules refuse, such as a thirteenth rival, is not saved, and the Rivals page opens instead.
 - With Rivals or its story updates switched off there are none.

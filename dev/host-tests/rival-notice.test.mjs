@@ -53,6 +53,19 @@ test('It stands above the notices of quests and Standing, with the owner\u2019s 
   done();
 });
 
+test('It goes once the story says they died or made peace, and is back when that reply is swiped away', async () => {
+  const { st, all, visit, says, done } = await open(talk(MET, ALL, tells(rivals(KAI))));
+  assert.deepEqual(all(), { 3: [asks('Julius Juukulius')], 5: [asks('Kai')] });
+  await says(tells(rivals('Julius.Condition: dead (a mabeast got him)')));
+  assert.deepEqual(all(), { 5: [asks('Kai')] });
+  assert.deepEqual((await visit()).proposals, ['Kai']);
+  await st.generate('swipe', { text: 'He is well.' }); await settle();
+  assert.deepEqual(all(), { 3: [asks('Julius Juukulius')], 5: [asks('Kai')] });
+  await st.generate('swipe', { text: tells(rivals('Kai.Condition: over (you shook hands)')) }); await settle();
+  assert.deepEqual(all(), { 3: [asks('Julius Juukulius')] });
+  done();
+});
+
 test('Accept makes them your rival as the Rivals page does, Deny keeps them away for good; the other notices stay', async () => {
   const { page, all, press, visit, says, done } = await open(talk(MET, ALL, tells(rivals(KAI))));
   assert.deepEqual(all(), { 3: [asks('Julius Juukulius')], 5: [asks('Kai')] });

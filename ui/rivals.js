@@ -266,6 +266,7 @@ function emptyState(section, state) {
 const EVENT_TEXT = {
   proposed: (at, name) => `Reply ${at} suggested ${name} as a rival. They wait under Proposals.`,
   partner: (at, name) => `Reply ${at} named ${name} as a rival. They are your character’s partner, so they were left out.`,
+  withdrawn: (at, name) => `Since reply ${at}, ${name} no longer asks to be your rival.`,
   unknown: (at, name) => `Reply ${at} mentioned ${name}, who is not a rival here, so it was left out.`,
   full: (at, name) => `Reply ${at} suggested ${name} while ${RIVAL_LIMITS.proposals} proposals were already waiting. Accept or decline one first.`,
   replaced: at => `Reply ${at} changed after your last edit. Its reports were already counted, so they are not counted again.`,

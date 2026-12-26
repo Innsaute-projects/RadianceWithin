@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.14 (2026-12-26)
+
+- **A deed nobody is said to admire or condemn brings no fame.** Before, a deed without an opinion counted as admired, so a robbery could make you Respected. It is kept as neutral until the story says how people see it. This also goes for such deeds from older replies, so a fame title can drop a step after the update. If you changed something on that page by hand, everything recorded before that stays as it was.
+- **Who dies or makes peace no longer asks to be your rival.** The notice goes away and so does the proposal on the Rivals page. The same person may ask again another day. This costs about 20 tokens, only while somebody waits for your answer.
+- **Notices follow SillyTavern's Font Scale**, like the text of the chat.
+- **Somebody's rival is no associate of their group.** When a knight declared himself your rival, the notice said that people recognize you as an associate of the Royal Knights. The same went for a prisoner, an enemy or a former member. They bring no such notice now.
+
+All tests passed on this version. It was also tried in SillyTavern with three real story replies: a surrender seen as neutral brought no fame, a knight asked to be your rival, and the notice went away when he made peace. The third reply showed the mistake with the associate, which was then fixed and looked at again in the same chat. That a rival's death takes the notice away was tested without a real reply.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.13 (2026-12-26)
 
 The notices of Standing, quests, rivals, Infamy and Fame were checked again, one by one and all together under one reply. Fixed:

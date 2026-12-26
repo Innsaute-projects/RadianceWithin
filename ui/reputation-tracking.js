@@ -342,9 +342,13 @@ export const seenAs = impact => SEEN_AS[impact] || 'neutral';
 const money = bounty => !(bounty.amount > 0) ? 'no sum named' : `${Number(bounty.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${bounty.currency}`;
 export const bountyText = money;
 
+// A rival, a prisoner or a former squire of the Royal Knights is none of theirs, but "Spy for the enemy" and
+// "Member of a rival gang" are somebody's.
+const APART = /(?<!\b(?:for|of|against|to|with) (?:(?:the|an?) )?)\b(?:rival|enemy|foe|opponent|adversary|nemesis|challenger|prisoner|captive|hostage|detainee|suspect|fugitive|target|victim|traitor|deserter)(?=$|\s*[,;(]|\s(?:of|to|for|in|from|against|with|by)\b)|\b(?:wanted|hunted|arrested|detained|imprisoned|accused|expelled|banished|exiled) (?:by|from|in)\b|\b(?:former|ex)\b/i;
 // The organization a public tie is with: the field made for it, or the end of "Member of the Witch's Cult".
 // Without a remark behind it, and "Knight in training" or "Agent of chaos" name none.
 function organizationOf({ title, fields }) {
+  if (APART.test(title) || APART.test(fields.relation || '')) return '';
   const bare = text => clip(quotes(squash(text).replace(/(?<=\S)\s*(?:[,;(]|\s\/\s).*$/, '')), REPUTATION_LIMITS.name), said = bare(fields.organization);
   if (said) return isNobody(said) || /^(?:none|no|n\/?a|unknown|not (?:known|applicable|specified|stated|named)|independent|self-employed|freelance|unaffiliated|[-–—]+)(?:$|\s)/i.test(said) ? '' : said;
   const named = /\b(?:members?|associates?|agents?|servants?|followers?|acolytes?|allies|ally|soldiers?|knights?) (?:of|with|in) (.+)$/i.exec(title)?.[1] ?? '';
@@ -446,7 +450,8 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
     if (['deed', 'profile'].includes(kind) && certainty !== 'confirmed') kind = 'rumor';
     if (kind === 'news' && certainty === 'confirmed' && (hidden || !['witness', 'evidence', 'official'].includes(source.kind))) certainty = 'unverified';
     if (kind === 'bounty') { if (hidden) certainty = 'unverified'; else source.kind = 'official'; }
-    const impact = impactOf(op.fields.impact || '') || (kind === 'deed' && !op.fields.impact ? 'positive' : 'neutral');
+    // Without a word on how it is seen, nobody is said to think better or worse of you.
+    const impact = impactOf(op.fields.impact || '') || 'neutral';
     // The Watch and the bandits can put the same words on their notices, and still those are two.
     const side = kind === 'bounty' ? sideOf(op.fields) : '', isOther = ({ bounty }) => !!side && !!bounty?.side && bounty.side !== side && fold(bounty.issuer) !== fold(op.fields.issuer);
     const same = findRecord(records.filter(item => !isOther(item)), op.title, { least: .67, kinds: [kind] });
@@ -619,7 +624,7 @@ export function famePrompt(view, { user = '', tracking = true, bonds = false, qu
   const template = [
     `Deed: Short headline | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Weight: minor, notable or major | Source: who saw or told it | About: one sentence`,
     `Rumor: What is said | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Source: who told it | About: one sentence`,
-    `Known as: role or tie | Type: occupation, family or connection${notices ? ' | Organization: its name, if any' : ''} | Among: every group that heard${notices ? ' | Seen as: admired, condemned, divisive or neutral' : ''} | About: one sentence`,
+    `Known as: role or tie | Type: occupation, family or connection${notices ? ` | Organization: one ${who} belongs to or works with, if any` : ''} | Among: every group that heard${notices ? ' | Seen as: admired, condemned, divisive or neutral' : ''} | About: one sentence`,
     `Bounty: Short headline | Among: every group that heard | Amount: 100 ${currencies[0] || 'coins'} | Issuer: who posted it${notices ? ' | Side: lawful, or criminals and enemies' : ''} | Terms: what it asks for`,
   ];
   const counts = `A group is a village, a household, a guild, an order, never one person${bonds ? ' (how one person feels belongs in Bonds)' : ''}. Name the lasting group, such as the villagers, not the crowd of the moment.`;
