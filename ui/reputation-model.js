@@ -102,8 +102,9 @@ function normalizeProfile(value, strict) {
   const type = enumValue(value.type, new Set(['occupation', 'family', 'connection']), 'Public connection type', strict);
   const name = text(value.name, REPUTATION_LIMITS.name, 'Public connection name', strict, true);
   const relation = text(value.relation, 240, 'Public connection or role', strict, true);
-  if (!type || name === null || relation === null) return null;
-  return { type, name, relation };
+  const organization = text(own(value, 'organization') ? value.organization : '', REPUTATION_LIMITS.name, 'Organization', strict);
+  if (!type || name === null || relation === null || organization === null) return null;
+  return { type, name, relation, ...(organization ? { organization } : {}) };
 }
 function normalizeRecord(item, audiences, strict) {
   if (!isRecord(item)) return reject('Each reputation update must be a record.', strict);
@@ -198,7 +199,11 @@ export function getActiveReputationAudience(state) {
 }
 const recognitionLabel = score => score >= 70 ? 'Famous here' : score >= 40 ? 'Well known' : score >= 15 ? 'Known locally' : score > 0 ? 'Known to a few' : 'Unknown here';
 const fameLabel = score => score >= 70 ? 'Renowned' : score >= 40 ? 'Celebrated' : score >= 15 ? 'Respected' : score > 0 ? 'Appreciated' : 'No acclaim recorded';
-const infamyLabel = score => score >= 70 ? 'Widely condemned' : score >= 40 ? 'Notorious' : score >= 15 ? 'Distrusted' : score > 0 ? 'Questioned' : 'No notoriety recorded';
+export const INFAMY_TITLES = Object.freeze(['No notoriety recorded', 'Questioned', 'Distrusted', 'Notorious', 'Widely condemned']);
+export const infamyRank = score => score >= 70 ? 4 : score >= 40 ? 3 : score >= 15 ? 2 : score > 0 ? 1 : 0;
+const infamyLabel = score => INFAMY_TITLES[infamyRank(score)];
+// What one record adds to the infamy of every group it reached.
+export const deedInfamy = record => record.kind !== 'deed' ? 0 : record.impact === 'negative' ? weights[record.significance] : record.impact === 'mixed' ? weights[record.significance] / 2 : 0;
 
 export function reputationView(state, audienceId = '') {
   const audiences = getReputationAudiences(state);
@@ -214,7 +219,7 @@ export function reputationView(state, audienceId = '') {
   for (const record of byKind.deed) {
     const weight = weights[record.significance];
     fameScore += record.impact === 'positive' ? weight : record.impact === 'mixed' ? weight / 2 : 0;
-    infamyScore += record.impact === 'negative' ? weight : record.impact === 'mixed' ? weight / 2 : 0;
+    infamyScore += deedInfamy(record);
     if (['positive', 'mixed'].includes(record.impact)) fameDeeds++;
     if (['negative', 'mixed'].includes(record.impact)) infamyDeeds++;
   }

@@ -10,6 +10,7 @@
 // so the same code runs in the workspace and in the host.
 import { BLOCK_PLACEMENT, locateHiddenBlocks, plainWidth, replyKey, takenIn } from './reply-blocks.js';
 import { REPUTATION_LIMITS, normalizeReputationAudiences, normalizeReputationRecords, reputationView } from './reputation-model.js';
+import { infamyLines, infamyNow, normalizeTurns } from './infamy.js';
 import { isNobody, plainRow, saysNoNews, spelledSum } from './loose-lines.js';
 import { isPlayerName, wealthEntries } from './world-model.js';
 import { namesOf, withAlso } from './story-names.js';
@@ -19,6 +20,8 @@ export const FAME_ABSORBED_MAX = 20000;
 export const FAME_LIMITS = Object.freeze({ ops: 24, perLine: 6, prompt: 6000, perGroup: 6, about: 180, log: 8, reason: 200, line: 12000 });
 export const fameDefaults = Object.freeze({
   'reputation.enabled': true, 'reputation.tracking': true, 'reputation.filled': true,
+  // The notices under the replies, and what they said for replies that are taken into the records.
+  'reputation.infamyNotices': true, 'reputation.turns': Object.freeze([]),
   'reputation.absorbed': Object.freeze([]), 'reputation.tailIndex': -1, 'reputation.tailKeys': Object.freeze([]),
 });
 
@@ -118,7 +121,8 @@ const LABELS = [
   ['doer', /^(?:doer|identity|recogni[sz]ed|attribution)$/], ['certainty', /^(?:certainty|truth|belief|believed)$/],
   ['amount', /^(?:amount|reward|price|sum)$/], ['issuer', /^(?:issuer|issued by|posted by|placed by)$/], ['jurisdiction', /^(?:jurisdiction|area|valid in|region|where)$/],
   ['terms', /^(?:terms|wanted for|conditions?|wants)$/], ['status', /^status$/], ['type', /^(?:type|kind)$/], ['relation', /^(?:relation|role|tie)$/],
-  ['event', /^(?:event|same event as|part of)$/],
+  ['organization', /^(?:organi[sz]ation|organi[sz]ation(?:'s)? name|belongs to|affiliation)$/],
+  ['event', /^(?:event|same event as|part of)$/], ['fresh', /^(?:new|just (?:now|happened)|happened now)$/],
 ];
 const labelOf = raw => { const key = squash(raw).toLowerCase(); return LABELS.find(([, pattern]) => pattern.test(key))?.[0] || ''; };
 const VERBS = {
@@ -328,8 +332,16 @@ export const seenAs = impact => SEEN_AS[impact] || 'neutral';
 const money = bounty => !(bounty.amount > 0) ? 'no sum named' : `${Number(bounty.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${bounty.currency}`;
 export const bountyText = money;
 
-// people: characters by name. timeAt: the story time at a message.
-export function projectFame(stored, replies, { absorbed = [], tail = null, playerNames = [], people = [], currencies = [], filled = null, timeAt = null, placeAt = null } = {}) {
+// The organization a public tie is with: the field made for it, or the end of "Member of the Witch's Cult".
+function organizationOf({ title, fields }) {
+  const said = squash(fields.organization).replace(/[.\s]+$/, '');
+  if (said) return isNobody(said) || /^(?:none|no|n\/?a|unknown|not (?:known|applicable)|[-–—]+)\b/i.test(said) ? '' : clip(said, REPUTATION_LIMITS.name);
+  return clip(/\b(?:members?|associates?|agents?|servants?|followers?|acolytes?|allies|ally|soldiers?|knights?) (?:of|with|in) (.+)$/i.exec(title)?.[1] ?? '', REPUTATION_LIMITS.name);
+}
+
+// people: characters by name. timeAt: the story time at a message. turns: what earlier replies did
+// for the worse, as kept with the records; view.turns has those and the ones of the replies here.
+export function projectFame(stored, replies, { absorbed = [], tail = null, playerNames = [], people = [], currencies = [], filled = null, timeAt = null, placeAt = null, turns = [] } = {}) {
   const audiences = normalizeReputationAudiences(stored?.audiences ?? []);
   const records = normalizeReputationRecords(stored?.records ?? [], audiences).map(record => ({ ...record, audienceIds: [...record.audienceIds], source: { ...record.source }, ...(record.bounty ? { bounty: { ...record.bounty } } : {}), ...(record.log ? { log: [...record.log] } : {}) }));
   const view = { audiences, records, events: [], lastUpdate: null, dropped: 0 };
@@ -438,7 +450,7 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
       record.bounty = { amount: sum.amount, currency: sum.currency || currencies[0] || 'coins', issuer: clip(op.fields.issuer || source.name, REPUTATION_LIMITS.issuer), jurisdiction: clip(op.fields.jurisdiction || nameOf(audienceIds[0]), REPUTATION_LIMITS.jurisdiction),
         terms: clip(op.fields.terms || op.fields.about || op.title, REPUTATION_LIMITS.terms), status: statusOf(op.fields.status || '') || 'active' };
     }
-    if (kind === 'profile') record.profile = { type: typeOf(`${op.fields.type || ''} ${op.fields.type ? '' : `${op.fields.relation || ''} ${op.title}`}`), name: clip(op.title, REPUTATION_LIMITS.name), relation: clip(op.fields.relation || op.fields.about || op.title, 240) };
+    if (kind === 'profile') record.profile = { type: typeOf(`${op.fields.type || ''} ${op.fields.type ? '' : `${op.fields.relation || ''} ${op.title}`}`), name: clip(op.title, REPUTATION_LIMITS.name), relation: clip(op.fields.relation || op.fields.about || op.title, 240), ...(organizationOf(op) ? { organization: organizationOf(op) } : {}) };
     const checked = valid(record);
     if (!checked) { view.dropped++; return false; }
     records.push(checked); taken.add(checked.id); dated.set(checked.id, reply.index); event('added', at, checked.title);
@@ -491,16 +503,38 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
     note(next, at, op.op === 'confirmed' ? 'Confirmed' : op.op === 'disputed' ? 'Disputed' : 'Debunked', op.reason);
     return replace(record, next);
   }
+  // What each reply did for the worse. The one that writes down what people already knew does so only where it says that a line is new.
+  view.turns = normalizeTurns(turns);
+  let known = infamyNow(records), told = filled === true || (filled === null && (records.length > 0 || audiences.length > 0)), now = null;
+  const fresh = new Set();
+  const isHere = audience => {
+    if (PUBLIC.test(audience.name)) return true;
+    const place = core((typeof placeAt === 'function' && placeAt(now.index)) || '');
+    return namesOf(audience).some(name => { const own = core(name.replace(/^people (?:at|in|on|of|from) /i, '')); return own.length > 0 && own.every(word => place.includes(word)); });
+  };
+  function noteTurn() {
+    if (!now) return;
+    const after = infamyNow(records), before = told ? known : infamyNow(records.filter(record => !fresh.has(record.id))), lines = infamyLines(before, after, audiences, isHere);
+    if (lines.length) view.turns = [...view.turns.filter(turn => turn.key !== now.key), { key: now.key, lines }];
+    known = after; told = true; now = null;
+  }
   for (const reply of list) {
+    if (now && now.index !== reply?.index) noteTurn();
     if (!reply || skip.has(reply.key) || !Array.isArray(reply.ops) || !Number.isSafeInteger(reply.index) || reply.index < 0) continue;
     const at = reply.index + 1;
     if (Number.isSafeInteger(reply.dropped) && reply.dropped > 0) view.dropped += reply.dropped;
     if (reply.index === replacedAt) { if (reply.ops.some(op => op?.op !== 'checked')) event('replaced', at); continue; }
+    if (reply.ops.length) now ??= { index: reply.index, key: reply.key };
     let changed = false;
     for (const op of reply.ops) {
       if (!op || typeof op.title !== 'string' || op.op === 'checked') continue;
       const input = { ...op, groups: Array.isArray(op.groups) ? op.groups : [], fields: op.fields && typeof op.fields === 'object' ? op.fields : {} };
-      if (['deed', 'rumor', 'news', 'bounty', 'profile'].includes(op.op)) { if (add(input, reply, at)) changed = true; continue; }
+      if (['deed', 'rumor', 'news', 'bounty', 'profile'].includes(op.op)) {
+        const known = told ? 0 : records.length;
+        if (add(input, reply, at)) changed = true;
+        if (!told && /^(?:yes|true|now|new|just now|this reply)\b/i.test(squash(input.fields.fresh))) for (const record of records.slice(known)) fresh.add(record.id);
+        continue;
+      }
       let record = findRecord(records, op.title, op.op === 'closed' ? { kinds: ['bounty'] } : {});
       // "The headline - why" and "the granary bounty", when only one can be meant.
       if (!record) { const cut = /^(.+?)(?:\s[-–—]\s|:\s)(.+)$/.exec(op.title); record = cut && findRecord(records, cut[1], op.op === 'closed' ? { kinds: ['bounty'] } : {}); if (record && !input.reason) input.reason = cut[2]; }
@@ -516,6 +550,7 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
     }
     if (changed) view.lastUpdate = at;
   }
+  noteTurn();
   // When it happened, by the story's own calendar.
   if (typeof timeAt === 'function') for (const record of records) if (dated.has(record.id) && !record.storyDate) record.storyDate = clip(timeAt(dated.get(record.id)) || '', REPUTATION_LIMITS.storyDate);
   view.records = normalizeReputationRecords(records, audiences);
@@ -523,7 +558,7 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
   return view;
 }
 // What is saved back: the groups and records as shown.
-export const fameValues = view => ({ 'reputation.audiences': view.audiences.map(item => ({ ...item })), 'reputation.records': structuredClone(view.records), 'reputation.filled': view.started === true });
+export const fameValues = view => ({ 'reputation.audiences': view.audiences.map(item => ({ ...item })), 'reputation.records': structuredClone(view.records), 'reputation.filled': view.started === true, 'reputation.turns': normalizeTurns(view.turns) });
 // One group's standing, from a projected view.
 export const groupView = (view, id) => reputationView({ values: { 'reputation.audiences': view.audiences, 'reputation.records': view.records } }, id);
 
@@ -548,21 +583,23 @@ function groupBlock(view, audience, full) {
   return [head, ...shown.map(record => recordLine(record, view)), ...(more > 0 ? [`- and ${more} smaller ${more === 1 ? 'thing' : 'things'}`] : [])].join('\n');
 }
 // bonds, quests, abilities: which of those the chat tracks too, so each thing is reported where it belongs.
-// alias: the name the player is publicly known by, when it is not their own.
-export function famePrompt(view, { user = '', tracking = true, bonds = false, quests = false, abilities = false, alias = '', currencies = [] } = {}) {
+// alias: the name the player is publicly known by, when it is not their own. notices: whether
+// the story is asked for what only the notices need: the organization of a public tie, how that tie is
+// seen, and what of the first writing down is new.
+export function famePrompt(view, { user = '', tracking = true, bonds = false, quests = false, abilities = false, alias = '', currencies = [], notices = false } = {}) {
   const who = squash(user) || '{{user}}', groups = view?.audiences ?? [];
   const known = groups.filter(audience => view.records.some(record => record.audienceIds.includes(audience.id)));
   const template = [
     `Deed: Short headline | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Weight: minor, notable or major | Source: who saw or told it | About: one sentence`,
     `Rumor: What is said | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Source: who told it | About: one sentence`,
-    `Known as: role or tie | Type: occupation, family or connection | Among: every group that heard | About: one sentence`,
+    `Known as: role or tie | Type: occupation, family or connection${notices ? ' | Organization: its name, if any' : ''} | Among: every group that heard${notices ? ' | Seen as: admired, condemned, divisive or neutral' : ''} | About: one sentence`,
     `Bounty: Short headline | Among: every group that heard | Amount: 100 ${currencies[0] || 'coins'} | Issuer: who posted it | Terms: what it asks for`,
   ];
   const counts = `A group is a village, a household, a guild, an order, never one person${bonds ? ' (how one person feels belongs in Bonds)' : ''}. Name the lasting group, such as the villagers, not the crowd of the moment.`;
   const never = `A Bounty is a price on ${who}, never one on anybody else. Not for this: chores, small talk, everyday kindness, or anything nobody else saw or was told.`;
   if (!known.length) {
     if (!tracking) return '';
-    if (view.started === false) return ['<Player_Reputation>', `Nothing is written down yet about what people have heard of ${who}. In this reply, ${BLOCK_PLACEMENT}, write down what groups already know or say about ${who}, as the persona, the character card, the lore and the story so far give it: a public role or title, known ties, deeds that got around, rumors, bounties. One line each, only the kinds that apply:`,
+    if (view.started === false) return ['<Player_Reputation>', `Nothing is written down yet about what people have heard of ${who}. In this reply, ${BLOCK_PLACEMENT}, write down what groups already know or say about ${who}, as the persona, the character card, the lore and the story so far give it: a public role or title, known ties, deeds that got around, rumors, bounties. One line each, only the kinds that apply${notices ? ', and with | New: yes at its end when it first happened or got around in this reply' : ''}:`,
       '<!--<Fame_Update>', ...template, '</Fame_Update>-->', `If no group has heard of ${who} yet, write only: Unknown. ${counts} ${never} Later replies report only what is new.`, '</Player_Reputation>'].join('\n');
     return ['<Player_Reputation>', `No group has heard of ${who} yet, so strangers know nothing about ${who}. Only if something ${who} did, or something said about ${who}, gets around to a group in this reply, report it ${BLOCK_PLACEMENT}, with the lines that apply:`,
       '<!--<Fame_Update>', ...template, '</Fame_Update>-->', `${counts} ${never} Otherwise leave the block out.`, '</Player_Reputation>'].join('\n');

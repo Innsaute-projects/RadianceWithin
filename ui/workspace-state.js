@@ -9,6 +9,7 @@ import { BODY_KEY, bodyDefaults, normalizeBodyValue, unassessedBodyRecords } fro
 import { familyDefaults, normalizeFamilyBots } from './family-model.js';
 import { buildingDefaults, normalizeBuildingLocations, normalizeBuildingScene } from './building-model.js';
 import { reputationDefaults, normalizeReputationAudiences, normalizeReputationRecords } from './reputation-model.js';
+import { normalizeTurns } from './infamy.js';
 import { FAME_KEY, fameDefaults } from './reputation-tracking.js';
 import { RIVALS_KEY, rivalTrackingDefaults } from './rivals-tracking.js';
 import { FAMILY_KEY, familyTrackingDefaults } from './family-tracking.js';
@@ -452,6 +453,7 @@ export function validateValues(values, { strict = true, nativeMode = false } = {
   clean['abilities.absorbed'] = clean['abilities.absorbed'].filter(key => ABILITIES_KEY.test(key));
   clean['abilities.tailKeys'] = clean['abilities.tailKeys'].filter(key => ABILITIES_KEY.test(key)).slice(-16);
   clean['reputation.absorbed'] = clean['reputation.absorbed'].filter(key => FAME_KEY.test(key));
+  clean['reputation.turns'] = normalizeTurns(clean['reputation.turns'], key => FAME_KEY.test(key));
   clean['reputation.tailKeys'] = clean['reputation.tailKeys'].filter(key => FAME_KEY.test(key)).slice(-16);
   if (!Number.isSafeInteger(clean['reputation.tailIndex']) || clean['reputation.tailIndex'] < -1) {
     invalid('reputation.tailIndex', 'a whole number of at least -1', strict);
@@ -628,7 +630,7 @@ export function freshChatState() {
   // A new chat keeps the default Bonds fields, so bonds are tracked from the first reply; nobody has one yet.
   v['blockFields.sheet'] = [];
   v['world.player'] = { outfit: '', position: '', condition: '', hands: '' };
-  for (const key of ['world.cast', 'world.absorbed', 'world.tailKeys', 'inventory.items', 'inventory.wealth', 'inventory.log', 'bonds.people', 'bonds.absorbed', 'bonds.tailKeys', 'abilities.items', 'abilities.absorbed', 'abilities.tailKeys', 'seeds.items', 'seeds.absorbed', 'seeds.tailKeys', 'bodyState.absorbed', 'bodyState.tailKeys', 'questState.absorbed', 'questState.tailKeys', 'reputation.absorbed', 'reputation.tailKeys', 'rivalState.absorbed', 'rivalState.tailKeys', 'familyTree.absorbed', 'npcRelations.absorbed']) v[key] = [];
+  for (const key of ['world.cast', 'world.absorbed', 'world.tailKeys', 'inventory.items', 'inventory.wealth', 'inventory.log', 'bonds.people', 'bonds.absorbed', 'bonds.tailKeys', 'abilities.items', 'abilities.absorbed', 'abilities.tailKeys', 'seeds.items', 'seeds.absorbed', 'seeds.tailKeys', 'bodyState.absorbed', 'bodyState.tailKeys', 'questState.absorbed', 'questState.tailKeys', 'reputation.absorbed', 'reputation.tailKeys', 'reputation.turns', 'rivalState.absorbed', 'rivalState.tailKeys', 'familyTree.absorbed', 'npcRelations.absorbed']) v[key] = [];
   v['world.tailIndex'] = -1;
   v['world.before'] = null;
   Object.assign(v, lastReplyDefaults);

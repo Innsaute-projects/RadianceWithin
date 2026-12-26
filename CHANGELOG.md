@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.11 (2026-12-26)
+
+- **A notice when people think worse of you.** Under the reply in which it happened stands a pane of cracked glass in bright red, with a skull where it was hit and a bone at each side. It has everything that reply did in one pane:
+  - a new title: "Due to your recent choices, the people of Arlam Village see you as Notorious. Resume your actions, and you may reach a point beyond return." It starts at Distrusted, and Widely condemned has an ending of its own;
+  - deeds that got around, bad rumors and a bounty, each only hinted at, such as "You feel like you're being watched.";
+  - a public tie that people condemn, such as being seen as a member of a cult.
+- Infamy is kept for each group of people, so a place where nobody has heard of you brings no notice. Lines about people staring or whispering around you are said only where they know of it. Word that spreads far away uses general words.
+- The last line of the pane opens the Fame & Infamy page, where the details are.
+- It stands below a rival's notice and above those of quests and Standing. What people already know when a story starts, what they admire, and what divides them bring none.
+- The page has a new switch, "Infamy notices", on from the start.
+- A public tie can name its organization, and the story says how people see that tie. This is asked for only while the notices are on, for about 20 tokens per reply.
+
+All tests passed on this version. It was also tried in SillyTavern with two real story replies. In the first your character robbed a miller in front of a village: the pane named the new title and hinted at the deed. In the second a rumor, a bounty and a higher title came at once and stood in one pane, above the red Standing notice. The last line opened the Fame & Infamy page, and the switch there took the panes away and brought them back. Condemned ties, word that spreads far away, swipes, deleted replies and the order below a rival's notice were tested on a model of SillyTavern's page only.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.10 (2026-12-26)
 
 - **A notice when somebody wants to become your rival.** Under the reply in which it happened, above all other notices, a black frame with two swords asks "Julius Juukulius would like to become your rival. Will you accept their proposal?". You can press Accept or Deny right there. It does the same as on the Rivals page, where you can read more about them first.
