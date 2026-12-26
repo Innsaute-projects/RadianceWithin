@@ -4,9 +4,9 @@
 // open and older ones are closed, and a closed one is drawn when it is opened.
 // The player may have it as a tab of the World State window instead (ui/world-dock.js): then no
 // reply has a bar, and panel() gives that tab what the newest reply's bar would show.
-// A reply that took on or ended a quest has a notice of it (ui/quest-notice.js), and one that changed
-// a title of Standing has another (ui/standing-notice.js): in this order above the bar, and without
-// one too, for as long as Quests, or Standing and Bonds, are on and shown.
+// Above the bar, and without one too, a reply has its notices, in this order: somebody wants to be your
+// rival, until you answered (ui/rival-notice.js), a quest was taken on or ended (ui/quest-notice.js), a
+// title of Standing changed (ui/standing-notice.js). Each is there while its system is on and shown.
 //
 // All of it is only a display: it stands beside the message's text and never in it, so nothing that
 // SillyTavern copies, edits, exports, translates, reads out or sends has it.
@@ -16,6 +16,7 @@ import { PLACE_KEY } from './host-buttons.js';
 import { renderCharacterState } from './ui/live-panels.js';
 import { renderQuestNotices } from './ui/quest-notice.js';
 import { isWrittenReply } from './ui/reply-blocks.js';
+import { renderRivalNotices } from './ui/rival-notice.js';
 import { renderStandingNotices, titleChanges } from './ui/standing-notice.js';
 import { icon } from './ui/ui.js';
 
@@ -31,9 +32,10 @@ const NEAR_BOTTOM = 40;
 const SETTLE = 1200;
 
 // readState(): the open chat's workspace as saved, with whose it is; null without a chat.
-// scene, bonds, quests, world: what the replies say (native-scene.js, native-bonds.js, native-quests.js, native-world.js).
+// scene, bonds, quests, rivals, world: what the replies say (native-scene.js, native-bonds.js, …).
+// answerRival(id, accepted): saves the answer to a proposal; false sends you to the Rivals page.
 // palette: everyone's dialogue color as it is now, in older bars too (native-dialogue.js).
-export function attachCharacterState({ document, hostWindow, local, getContext, readState, openWorkspace = () => {}, scene, bonds, quests = null, world, palette = null, inWindow = () => false }) {
+export function attachCharacterState({ document, hostWindow, local, getContext, readState, openWorkspace = () => {}, scene, bonds, quests = null, rivals = null, answerRival = () => false, world, palette = null, inWindow = () => false }) {
   const root = document.getElementById('chat');
   if (!root) return { refresh() {}, dispose() {} };
   const saved = () => { try { const value = JSON.parse(local?.getItem(PLACE_KEY)); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -63,10 +65,10 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
   function read(context, chat) {
     const state = readState(), at = markAll(chat), last = at.at(-1) ?? 0;
     if (source && source.state === state && source.last === last && source.user === context?.name1 && source.size === chat.length) return source;
-    const bar = state === null ? null : scene.bar(), history = bar?.bonds ? bonds.history() : null, turns = bar?.quests ? quests?.turns() ?? null : null;
+    const bar = state === null ? null : scene.bar(), history = bar?.bonds ? bonds.history() : null, turns = bar?.quests ? quests?.turns() ?? null : null, asking = state === null ? null : rivals?.waiting() ?? null;
     const same = source?.state === state && source.user === context?.name1;
     return source = { state, last, user: context?.name1, size: chat.length, at, version: same ? source.version : ++count,
-      on: !!(bar?.thoughts || history), colorOf: bar?.thoughts || history ? palette?.speakers() ?? null : null, thoughts: bar?.thoughts ?? (() => []), history, turns, met: history ? world.met() : Infinity };
+      on: !!(bar?.thoughts || history), colorOf: bar?.thoughts || history ? palette?.speakers() ?? null : null, thoughts: bar?.thoughts ?? (() => []), history, turns, asking, met: history ? world.met() : Infinity };
   }
   // What a bar shows; '' when there is nothing.
   function contents(message, index, bondsAll = saved().bondsAll === true) {
@@ -80,7 +82,7 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
   function noticesOf(message, index, key) {
     let known = notices.get(message);
     if (known?.key !== key) notices.set(message, known = { key, html: source.history ? renderStandingNotices(titleChanges({ people: source.history.at(index), fields: source.history.fields }, index + 1)) : '' });
-    return renderQuestNotices(source.turns?.get(index + 1)) + known.html;
+    return renderRivalNotices(source.asking?.get(index + 1)) + renderQuestNotices(source.turns?.get(index + 1)) + known.html;
   }
 
   // ------------------------------------------------------------ the replies --
@@ -96,6 +98,11 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
   const isOpen = message => byHand.get(message) ?? (message === newest && saved().stateOpen !== false);
   const partOf = (row, name) => { const block = row.querySelector('.mes_block'); return block ? [...block.children].find(node => node.classList.contains(name)) ?? null : null; };
   const barOf = row => partOf(row, BAR_CLASS);
+  // Accept or Deny in a rival's notice, which goes away with the answer.
+  function answered(event) {
+    const button = event.target?.closest?.('[data-rival]');
+    if (button && !answerRival(button.dataset.rival, button.dataset.answer === 'accept')) openWorkspace('rivals', button);
+  }
   // The notices stand between the reply and its bar.
   function announce(row, message, html) {
     const block = row.querySelector('.mes_block'), known = partOf(row, NOTICES_CLASS);
@@ -107,7 +114,9 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
     if (!met) greeted.set(message, html);
     node.innerHTML = html;
     said.set(node, html);
-    if (!known) block.insertBefore(node, barOf(row));
+    if (known) return;
+    node.addEventListener('click', answered);
+    block.insertBefore(node, barOf(row));
   }
 
   // stay: the bar the player just used, which keeps its place on the screen.
@@ -123,7 +132,7 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
       newest = chat[last] ?? null; newestAt = last;
     }
     for (const row of rows) {
-      const index = Number(row.getAttribute('mesid')), message = chat[index], bar = barOf(row), written = (told.on || told.turns) && isWrittenReply(message), now = written && writing(context, chat, index), reply = on && written;
+      const index = Number(row.getAttribute('mesid')), message = chat[index], bar = barOf(row), written = (told.on || told.turns || told.asking) && isWrittenReply(message), now = written && writing(context, chat, index), reply = on && written;
       if (written && !now) finished.add(message);
       // The newest one also shows what you set by hand since, when the replies after it were deleted.
       const key = `${at[index]}|${version}|${index === last}`;

@@ -487,6 +487,18 @@ export function projectRivals(stored, replies, { absorbed = [], tail = null, pla
   return view;
 }
 
+// Which message made each of these proposals, by their ids: an id says so also when messages before it
+// were deleted, or the person has another name since.
+export function proposedAt(proposals, replies) {
+  const made = new Map(), at = new Map(), news = list(replies).flatMap(reply => list(reply?.ops).filter(op => op?.op === 'new' && typeof op.name === 'string').map(op => ({ key: reply.key, at: reply.index + 1, name: op.name })));
+  for (const { key, at, name } of news) for (const said of new Set([name, name.replace(/,.*$/, ''), ...apart(name)])) made.set(`rival_story_${hash(`${key}|${fold(clip(said, TRACKING_LIMITS.name))}`)}`, at);
+  for (const { id, existing } of proposals) {
+    const place = made.get(id.replace(/^(rival_story_[0-9a-z]+)_\d+$/, '$1')) ?? Number(/^Reply (\d+) of this chat$/.exec(existing?.reference ?? '')?.[1]);
+    if (news.some(item => item.at === place)) at.set(id, place);
+  }
+  return at;
+}
+
 // The stored rivals of a chat with the replies' reports on top. Switching Rivals off
 // hides them from the story, not from you: the page still shows how they stand.
 export function rivalsOf(values, replies, { known = true, user = '', timeAt = null, placeAt = null } = {}) {

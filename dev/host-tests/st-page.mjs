@@ -92,6 +92,8 @@ export function chatPage() {
     // The notices of a reply, one text each: "+ Your standing with …" or "- Your standing with …".
     notices: index => { const all = page.row(index).querySelectorAll('.radiance-notices'); if (all.length > 1) throw new Error(`Message ${index} has its notices ${all.length} times.`); return [...(all[0]?.innerHTML ?? '').matchAll(/<p class="radiance-notice is-(up|down)"[^]*?<\/p>/g)].map(([html, way]) => `${way === 'up' ? '+' : '-'} ${unescape(html.replace(/<[^>]*>/g, '')).trim()}`); },
     // The quest notices of a reply: "accepted: You’ve accepted …", in their order.
+    // Who asks to be your rival under a reply, and what else its notices are, from the top.
+    rivalNotices: index => [...(page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').matchAll(/<p><b>([^]*?)<\/b>([^<]*)<\/p>/g)].map(([, name, rest]) => `${unescape(name)}${rest}`),
     questNotices: index => [...(page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').matchAll(/<p class="radiance-quest-notice is-(\w+)"[^]*?<\/p>/g)].map(([html, way]) => `${way}: ${unescape(html.replace(/<[^>]*>/g, '')).trim()}`),
     head: index => page.bar(index).querySelector('.radiance-cstate-head'),
     text: index => page.bar(index)?.querySelector('.radiance-cstate-body').textContent.replace(/\s+/g, ' ').trim() ?? '',

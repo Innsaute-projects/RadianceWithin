@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.10 (2026-12-26)
+
+- **A notice when somebody wants to become your rival.** Under the reply in which it happened, above all other notices, a black frame with two swords asks "Julius Juukulius would like to become your rival. Will you accept their proposal?". You can press Accept or Deny right there. It does the same as on the Rivals page, where you can read more about them first.
+- It stays under its reply until you answer. The story still never makes anybody your rival without your yes, and somebody you deny is not suggested again.
+- It costs no tokens, because it is read from what Rivals keeps anyway. Switch Rivals off and it is off too.
+
+All tests passed on this version. It was also tried in SillyTavern with a real story reply in which two people challenged the player: each had a notice, and Accept made the first one a rival, saved like an answer on the Rivals page. Deny, swipes, deleted replies, a full list of rivals and the order above quest and Standing notices were tested on a model of SillyTavern's page only.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.9 (2026-12-26)
 
 - **A notice when you accept, complete or fail a quest.** Under the reply in which it happened stands a small sheet of parchment: "You've accepted Bring the Hostage Home". The sheet is fresh when you accept, used and slightly crumpled when you complete, and torn with faded letters when you fail. If your Standing with somebody changed in the same reply, the quest comes first, then Standing, then Character State.
