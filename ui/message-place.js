@@ -28,6 +28,11 @@ export function lastPlace(values) {
   see(values['world.savedAt']);
   return last;
 }
+const noteFrom = (note, from) => {
+  if (!note || !(note.index >= from)) return null;
+  const { earlier, ...rest } = note, before = noteFrom(earlier, from);
+  return { ...rest, index: note.index - from, ...(before ? { earlier: before } : {}) };
+};
 // The values for a chat whose first message is this chat's message `from` (counted from 0).
 // length: how many messages this chat has; a larger number is no place in it but a date.
 export function movedPlaces(values, from, length) {
@@ -42,9 +47,9 @@ export function movedPlaces(values, from, length) {
   const out = { ...values };
   for (const [name, prefixes] of Object.entries(PARTS)) {
     for (const key of Object.keys(values)) if (prefixes.some(prefix => key.startsWith(prefix))) out[key] = walk(values[key]);
-    // What the last reply taken in had changed can only be taken back where that reply is.
+    // What the last replies taken in had changed can only be taken back where those replies are.
     const before = out[`${name}.before`], tail = out[`${name}.tailIndex`], taken = out[`${name}.absorbed`];
-    if (before) out[`${name}.before`] = before.index >= from ? { ...before, index: before.index - from } : null;
+    if (before) out[`${name}.before`] = noteFrom(before, from);
     if (Number.isSafeInteger(tail) && tail >= 0) { out[`${name}.tailIndex`] = tail >= from ? tail - from : -1; if (tail < from) out[`${name}.tailKeys`] = []; }
     if (Array.isArray(taken)) out[`${name}.absorbed`] = taken.slice(-KEEPS);
   }

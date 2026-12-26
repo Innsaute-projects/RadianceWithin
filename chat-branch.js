@@ -47,8 +47,10 @@ function settled(values, name, read, chat, told) {
   let from = taken.length;
   while (from > 0 && !here.has(taken[from - 1])) from--;
   const rest = taken.slice(from);
-  // The World State keeps the world without that reply, so it need not be here at all.
-  if (rest.every(key => list(values[`${name}.before`]?.keys).includes(key))) return true;
+  // What the last few of them changed is noted (last-reply.js), so those need not be here at all.
+  const noted = new Set(), see = note => { if (note) { list(note.keys).forEach(key => noted.add(key)); see(note.earlier); } };
+  see(values[`${name}.before`]);
+  if (rest.every(key => noted.has(key))) return true;
   const tail = list(values[`${name}.tailKeys`]), at = values[`${name}.tailIndex`];
   return !rest.length || Number.isSafeInteger(at) && at >= 0 && at < chat.length && rest.every(key => tail.includes(key));
 }

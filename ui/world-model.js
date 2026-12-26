@@ -29,6 +29,7 @@ import { BLOCK_PLACEMENT, locateHiddenBlocks, replyKey, takenIn } from './reply-
 import { addMinutes, carryDate, clockLine, clockMinutes, clockValue, dateParts, datedInFull, formatClock, latestOf, keepWeek, minutesLater, rollDate, sameDate, splitTime, storyClock, toldClock, weekdayOf, withinPart } from './world-clock.js';
 import { byShorterName, isDescribed, nameBook, nameLine, namingRule, underName } from './story-names.js';
 import { isPlace } from './message-place.js';
+import { TAKE_BACK_MAX } from './last-reply.js';
 import { remembered } from './remembered.js';
 
 export const WORLD_KEY = /^w[0-9a-f]{16}$/;
@@ -419,21 +420,52 @@ export function worldValues(view) {
 // A saved world holds everything the story did up to that save, the last reply included. That one
 // reply can still be swiped, rewritten or deleted, so the save also keeps the world without it:
 // world.before = { index, keys, values }, the reply's place, its update keys and the values then.
-export function normalizeBefore(value, { strict = false } = {}) {
-  if (value === null || value === undefined) return null;
-  if (!isRecord(value) || !Number.isSafeInteger(value.index) || value.index < 0 || !Array.isArray(value.keys) || !value.keys.length || !isRecord(value.values)) { fail(strict, 'world.before', 'nothing, or a reply with its keys and the world before it'); return null; }
-  const keys = value.keys.filter(key => typeof key === 'string' && WORLD_KEY.test(key)).slice(0, 16);
-  return keys.length ? { index: value.index, keys, values: worldValues(storedWorld(value.values)) } : null;
+// For going back further, the few replies before it are kept too (before.earlier), each with only the
+// values that are not as in the world after it. In a list there, a number is the entry at that place in
+// the list after it, and [place, fields, gone] is that entry with other fields, or without some.
+const written = value => JSON.stringify(value);
+function packedList(after, list) {
+  const known = after.map(written);
+  return list.map(item => {
+    const at = known.indexOf(written(item)), kin = at < 0 && item.name !== undefined ? after.findIndex(other => other.name === item.name) : -1;
+    if (at >= 0 || kin < 0) return at >= 0 ? at : item;
+    return [kin, Object.fromEntries(Object.entries(item).filter(([key, value]) => written(value) !== written(after[kin][key]))), Object.keys(after[kin]).filter(key => !Object.hasOwn(item, key))];
+  });
 }
-// What the story goes on from: the saved world, or the one without its last reply once none of that
-// reply's updates is in the chat any more. `replies` are all updates in the chat, those of a paused
-// part too; null when the chat was not read. `from` is that reply's place, else null.
+const unpackedList = (after, list) => list.map(item => {
+  if (!Array.isArray(item)) return Number.isSafeInteger(item) ? after[item] : item;
+  const [at, fields, gone] = item, out = { ...after[at], ...(isRecord(fields) ? fields : {}) };
+  for (const key of Array.isArray(gone) ? gone : []) delete out[key];
+  return out;
+});
+const packed = (after, values) => Object.fromEntries(Object.entries(values).filter(([key, value]) => written(value) !== written(after[key])).map(([key, value]) => [key, Array.isArray(value) ? packedList(after[key], value) : value]));
+const unpacked = (after, values) => ({ ...after, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Array.isArray(value) && Array.isArray(after[key]) ? unpackedList(after[key], value) : value])) });
+// All of them with their whole worlds, the newest first.
+export function worldsBefore(value, { strict = false } = {}) {
+  const levels = [];
+  for (let level = value, after = null; level !== null && level !== undefined && levels.length < TAKE_BACK_MAX; level = level.earlier) {
+    if (!isRecord(level) || !Number.isSafeInteger(level.index) || level.index < 0 || !Array.isArray(level.keys) || !level.keys.length || !isRecord(level.values)) { fail(strict, 'world.before', 'nothing, or a reply with its keys and the world before it'); break; }
+    const keys = level.keys.filter(key => typeof key === 'string' && WORLD_KEY.test(key)).slice(0, 16);
+    if (!keys.length || (after && level.index >= after.index)) break;
+    levels.push(after = { index: level.index, keys, values: worldValues(storedWorld(after ? unpacked(after.values, level.values) : level.values)) });
+  }
+  return levels;
+}
+// Those worlds as they are saved.
+export const packedBefore = levels => levels.reduceRight((earlier, level, at) => {
+  return { ...level, values: at ? packed(levels[at - 1].values, level.values) : level.values, ...(earlier ? { earlier } : {}) };
+}, null);
+export const normalizeBefore = (value, options) => packedBefore(worldsBefore(value, options));
+// What the story goes on from: the saved world, or the one without its last replies, as far back as
+// none of their updates is in the chat any more. `replies` are all updates in the chat, those of a
+// paused part too; null when the chat was not read. `from` is the place of the first one gone, else null.
 export function startingWorld(values, replies) {
-  const before = Array.isArray(replies) ? normalizeBefore(values?.['world.before']) : null;
-  if (!before || replies.some(reply => before.keys.includes(reply?.key))) return { stored: storedWorld(values), from: null, gone: [] };
-  return { stored: storedWorld(before.values), from: before.index, gone: before.keys };
+  const levels = Array.isArray(replies) ? worldsBefore(values?.['world.before']) : [], here = new Set(replies?.map(reply => reply?.key));
+  const first = levels.findIndex(level => level.keys.some(key => here.has(key))), gone = first < 0 ? levels : levels.slice(0, first);
+  if (!gone.length) return { stored: storedWorld(values), from: null, gone: [] };
+  return { stored: storedWorld(gone.at(-1).values), from: gone.at(-1).index, gone: gone.flatMap(level => level.keys) };
 }
-// The author's change made to the world without the last reply too. `full` is what they saw, `wanted`
+// The author's change made to a world without the last replies too. `full` is what they saw, `wanted`
 // what they made of it. A number they changed moves by as much; anything else they set stands.
 // `minutes`: how far they moved the clock on, instead of setting it.
 export function rebaseWorld(before, full, wanted, { minutes = 0 } = {}) {
@@ -1393,8 +1425,10 @@ export function projectWorld(stored, replies, { absorbed = [], playerNames = [],
     clockIndex: null, fed: {},
   };
   const skipPart = offSet(off);
+  // Where the author's own changes stand in the chat: with replies gone since, no later than its end.
+  const madeAt = from === null ? savedAt : Math.min(savedAt, from);
   // Whoever the author put here themselves stands with the ones the story spoke of last.
-  if (!resume && savedAt > 0) { const last = Math.max(0, ...view.cast.map(person => person.present ? person.seenAt || 0 : 0)) || savedAt; for (const person of view.cast) if (person.present) person.seenAt ||= last; }
+  if (!resume && madeAt > 0) { const last = Math.max(0, ...view.cast.map(person => person.present ? person.seenAt || 0 : 0)) || madeAt; for (const person of view.cast) if (person.present) person.seenAt ||= last; }
   for (const field of SCENE_FIELDS) view.scene[field.id] = typeof view.scene[field.id] === 'string' ? view.scene[field.id] : '';
   const list = Array.isArray(replies) ? replies : [];
   const skip = heldUpdates(absorbed, list);
@@ -1515,7 +1549,7 @@ export function projectWorld(stored, replies, { absorbed = [], playerNames = [],
       return;
     }
     // At their last save the author saw them here.
-    const here = view.cast.filter(person => person.present), quiet = here.filter(person => at - Math.max(person.seenAt, savedAt) >= STILL_HERE);
+    const here = view.cast.filter(person => person.present), quiet = here.filter(person => at - Math.max(person.seenAt, madeAt) >= STILL_HERE);
     if (quiet.length && quiet.length === here.length) quiet.splice(quiet.indexOf(quiet.reduce((last, person) => person.seenAt > last.seenAt ? person : last)), 1);
     for (const person of quiet) goes(person, at);
   };

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.16 (2026-12-26)
+
+One more look through every system. Two mistakes were found and repaired; nothing else changed.
+
+- **Going back several replies after a change of your own.** After you saved a change on a page, only the newest reply could be taken back. If you then deleted two or more replies, what the older ones had said stayed in the World State, Inventory, Bonds, Quests, Body State, Abilities, Fame, Relationships, Family Tree, Rivals, Notebook and Planted Seeds, although the replies were gone. Now the last four replies before your change can be taken back one by one, and your own change stays. This also helps in group chats, where Regenerate removes a whole round of replies. A branch from a few replies back keeps your own changes as well.
+- **Bonds with more than ten people.** After a save on the Bonds page the story AI was told of the ten people you met first. It is told of the ten whose bonds changed last again, after everybody in the scene.
+
+All tests passed on this version. Every system was also played at random, more than 800 steps, and compared with a freshly opened chat, and about 30 kinds of changes by hand were saved and opened again. In SillyTavern the first repair was tried with real story replies: after a change in the World State and one in Bonds, two replies were deleted, and the story AI was sent the same text as before those replies, with the two changes in it. The repair in Bonds was tested without a real reply. Group chats were not tried.
+
 ## 0.6.15 (2026-12-26)
 
 Another look for mistakes in every system, and a faster, lighter extension. No system or feature was taken out, and the story AI is sent the same text as before.

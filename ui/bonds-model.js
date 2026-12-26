@@ -165,6 +165,8 @@ export function bondsTracked(values) {
 }
 export const storedBonds = values => ({ people: normalizeBondPeople(isRecord(values) ? values['bonds.people'] ?? [] : []), base: baseOf(values), standing: standingOf(values) });
 export const baseOf = values => !isRecord(values) ? {} : isRecord(values['bonds.base']) ? normalizeBase(values['bonds.base']) : oldStarts(values['blockFields.bonds']);
+// Where in the chat somebody last changed, also after a save, which keeps their history only.
+export const changedAt = person => person.updatedAt || person.log?.at(-1)?.at || person.addedAt || -1e7;
 // What is saved back: the people, without the "Reply N" badges of this view.
 export function bondsValues(view) {
   return { 'bonds.people': view.people.map(person => ({ name: person.name, ...(person.also?.length ? { also: [...person.also] } : {}), values: { ...person.values }, log: trimLog(person.log.map(entry => ({ ...entry }))) })) };
@@ -1137,7 +1139,7 @@ export function bondsPrompt(view, { user = '', present = [], naming = false, at 
   const here = (Array.isArray(present) ? present : []).filter(item => typeof item === 'string' && item.trim());
   // People in the scene first, then whoever changed most recently.
   const aside = setAside(view.people, view.tracked ?? fields, { at, here, askers });
-  const ranked = view.people.filter(person => !aside.includes(person)).sort((a, b) => Number(here.some(item => isCalled(b, item))) - Number(here.some(item => isCalled(a, item))) || (b.updatedAt || b.addedAt || 0) - (a.updatedAt || a.addedAt || 0));
+  const ranked = view.people.filter(person => !aside.includes(person)).sort((a, b) => Number(here.some(item => isCalled(b, item))) - Number(here.some(item => isCalled(a, item))) || changedAt(b) - changedAt(a));
   // People in the scene with no bond yet are listed too, so the story sees them as someone who can have one.
   const starting = startingPeople(view.people, here.map(item => ({ name: item, present: true }))).slice(0, PROMPT.people);
   const listed = ranked.slice(0, Math.max(PROMPT.people - starting.length, ranked.filter(person => here.some(item => isCalled(person, item))).length));
