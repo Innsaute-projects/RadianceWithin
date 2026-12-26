@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.9 (2026-12-26)
+
+- **A notice when you accept, complete or fail a quest.** Under the reply in which it happened stands a small sheet of parchment: "You've accepted Bring the Hostage Home". The sheet is fresh when you accept, used and slightly crumpled when you complete, and torn with faded letters when you fail. If your Standing with somebody changed in the same reply, the quest comes first, then Standing, then Character State.
+- Quests and tasks have one, chores do not. Offers, progress, quests you give up or turn down and what you change by hand on the Quests page bring none.
+- Each reply keeps its own notice, and a swipe or an edit changes it along with the reply. They cost no tokens, because they are read from the journal Quests keeps anyway. Switch Quests off or hide its block and they are off too.
+- **Quests reads more ways of saying the same thing**, such as "Succeeded", "Timed out", "[Quest Accepted: X]", a table row, or "Completed:" with a list under it.
+- **Quests no longer takes these for changes:** "not accepted yet" as accepted, "Accepted: none yet" as a new quest, "completed the first sweep" as the end of the whole quest, and "Goblin Hunting" as a second quest beside "Goblin hunt". Progress reported in the same reply as the offer no longer accepts it for you.
+
+All tests passed on this version. It was also tried in SillyTavern with three real story replies. In the first your character promised to find a hostage and to carry some linen to the laundry: the promise got its parchment, the laundry, a chore, did not. In the second the hostage was home, so one parchment said completed and another that a new errand was accepted. In the third the errand failed, and its torn parchment stood above the red Standing notice of the person who had asked for it. Swipes, edits, deleted replies, switching Quests off and the light and narrow layouts were tested on a model of SillyTavern's page only. Status words in other languages than English are not read yet, quest titles are.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.8 (2026-12-26)
 
 - **World State: nobody without an outfit any more.** After the first reply the AI was no longer asked for outfits, for other people's positions or for your own condition, so whoever came into the scene later never got them. Now every reply has a line for each detail, with a clear description of what belongs in it, and whatever is still missing in the scene, for you or for somebody present is asked for by name.

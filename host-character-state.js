@@ -4,8 +4,9 @@
 // open and older ones are closed, and a closed one is drawn when it is opened.
 // The player may have it as a tab of the World State window instead (ui/world-dock.js): then no
 // reply has a bar, and panel() gives that tab what the newest reply's bar would show.
-// A reply that changed a title of Standing also has a notice of it (ui/standing-notice.js), above
-// the bar and without one, for as long as Standing is on and Bonds is shown.
+// A reply that took on or ended a quest has a notice of it (ui/quest-notice.js), and one that changed
+// a title of Standing has another (ui/standing-notice.js): in this order above the bar, and without
+// one too, for as long as Quests, or Standing and Bonds, are on and shown.
 //
 // All of it is only a display: it stands beside the message's text and never in it, so nothing that
 // SillyTavern copies, edits, exports, translates, reads out or sends has it.
@@ -13,6 +14,7 @@
 import { bondsHere, senderOf, thinkerMoods } from './host-world-card.js';
 import { PLACE_KEY } from './host-buttons.js';
 import { renderCharacterState } from './ui/live-panels.js';
+import { renderQuestNotices } from './ui/quest-notice.js';
 import { isWrittenReply } from './ui/reply-blocks.js';
 import { renderStandingNotices, titleChanges } from './ui/standing-notice.js';
 import { icon } from './ui/ui.js';
@@ -29,9 +31,9 @@ const NEAR_BOTTOM = 40;
 const SETTLE = 1200;
 
 // readState(): the open chat's workspace as saved, with whose it is; null without a chat.
-// scene, bonds, world: what the replies say (native-scene.js, native-bonds.js, native-world.js).
+// scene, bonds, quests, world: what the replies say (native-scene.js, native-bonds.js, native-quests.js, native-world.js).
 // palette: everyone's dialogue color as it is now, in older bars too (native-dialogue.js).
-export function attachCharacterState({ document, hostWindow, local, getContext, readState, openWorkspace = () => {}, scene, bonds, world, palette = null, inWindow = () => false }) {
+export function attachCharacterState({ document, hostWindow, local, getContext, readState, openWorkspace = () => {}, scene, bonds, quests = null, world, palette = null, inWindow = () => false }) {
   const root = document.getElementById('chat');
   if (!root) return { refresh() {}, dispose() {} };
   const saved = () => { try { const value = JSON.parse(local?.getItem(PLACE_KEY)); return value && typeof value === 'object' ? value : {}; } catch { return {}; } };
@@ -40,7 +42,7 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
   let ready = false, frame = 0, disposed = false, source = null, newest = null, newestAt = -1, count = 0;
   // By message: whether the player opened or closed its bar, and whether it stood in the chat finished.
   const byHand = new WeakMap(), finished = new WeakSet(), marks = new WeakMap(), nothing = new WeakMap();
-  // By message: what its notices say, and what they said when they last came in.
+  // By message: what its notices of Standing say, and what all of them said when they last came in.
   const notices = new WeakMap(), greeted = new WeakMap();
   // By bar: its message, its place in the chat, and what it was drawn from. By notices: their markup.
   const drawn = new WeakMap(), said = new WeakMap();
@@ -61,10 +63,10 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
   function read(context, chat) {
     const state = readState(), at = markAll(chat), last = at.at(-1) ?? 0;
     if (source && source.state === state && source.last === last && source.user === context?.name1 && source.size === chat.length) return source;
-    const bar = state === null ? null : scene.bar(), history = bar?.bonds ? bonds.history() : null;
+    const bar = state === null ? null : scene.bar(), history = bar?.bonds ? bonds.history() : null, turns = bar?.quests ? quests?.turns() ?? null : null;
     const same = source?.state === state && source.user === context?.name1;
     return source = { state, last, user: context?.name1, size: chat.length, at, version: same ? source.version : ++count,
-      on: !!(bar?.thoughts || history), colorOf: bar?.thoughts || history ? palette?.speakers() ?? null : null, thoughts: bar?.thoughts ?? (() => []), history, met: history ? world.met() : Infinity };
+      on: !!(bar?.thoughts || history), colorOf: bar?.thoughts || history ? palette?.speakers() ?? null : null, thoughts: bar?.thoughts ?? (() => []), history, turns, met: history ? world.met() : Infinity };
   }
   // What a bar shows; '' when there is nothing.
   function contents(message, index, bondsAll = saved().bondsAll === true) {
@@ -74,13 +76,11 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
       bonds: split && (split.people.length || split.starting.length) ? { ...split, fields: source.history.fields, at: index + 1 } : null });
   }
 
-  // The notices of a reply; '' when it changed no title. key: what they are read from.
+  // The notices of a reply; '' when it has none. key: what those of Standing are read from; a quest's title can also change with a later reply.
   function noticesOf(message, index, key) {
-    const known = notices.get(message);
-    if (known?.key === key) return known.html;
-    const html = source.history ? renderStandingNotices(titleChanges({ people: source.history.at(index), fields: source.history.fields }, index + 1)) : '';
-    notices.set(message, { key, html });
-    return html;
+    let known = notices.get(message);
+    if (known?.key !== key) notices.set(message, known = { key, html: source.history ? renderStandingNotices(titleChanges({ people: source.history.at(index), fields: source.history.fields }, index + 1)) : '' });
+    return renderQuestNotices(source.turns?.get(index + 1)) + known.html;
   }
 
   // ------------------------------------------------------------ the replies --
@@ -102,8 +102,9 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
     if (!html || !block) { known?.remove(); return; }
     const node = known ?? document.createElement('div');
     // They come in once, under the reply that was just written.
-    node.className = `${NOTICES_CLASS} rw-ext${message === newest && greeted.get(message) !== html ? ' is-new' : ''}`;
-    greeted.set(message, html);
+    const met = !!greeted.get(message)?.includes(html);
+    node.className = `${NOTICES_CLASS} rw-ext${message === newest && !met ? ' is-new' : ''}`;
+    if (!met) greeted.set(message, html);
     node.innerHTML = html;
     said.set(node, html);
     if (!known) block.insertBefore(node, barOf(row));
@@ -122,7 +123,7 @@ export function attachCharacterState({ document, hostWindow, local, getContext, 
       newest = chat[last] ?? null; newestAt = last;
     }
     for (const row of rows) {
-      const index = Number(row.getAttribute('mesid')), message = chat[index], bar = barOf(row), written = told.on && isWrittenReply(message), now = written && writing(context, chat, index), reply = on && written;
+      const index = Number(row.getAttribute('mesid')), message = chat[index], bar = barOf(row), written = (told.on || told.turns) && isWrittenReply(message), now = written && writing(context, chat, index), reply = on && written;
       if (written && !now) finished.add(message);
       // The newest one also shows what you set by hand since, when the replies after it were deleted.
       const key = `${at[index]}|${version}|${index === last}`;
