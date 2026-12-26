@@ -13,7 +13,7 @@ const cap = text => text.charAt(0).toUpperCase() + text.slice(1);
 const listed = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const strong = text => `<b>${esc(text)}</b>`;
 // A line of ui/infamy.js in words, with the names in it.
-const inWords = line => esc(sayingsOf(line)?.[line.say]?.[0] ?? '').replace(/\{who\}/g, (_, at) => strong(at ? line.group : cap(line.group))).replace(/\{org\}/g, () => strong(line.organization));
+const inWords = line => esc(sayingsOf(line)?.[line.say]?.[0] ?? '').replace(/\{(who|org)\}/g, (_, name, at) => strong(name === 'org' ? line.organization : at ? line.group : cap(line.group)));
 
 // What a pane says: the titles first, then the rest, then the line that opens the page.
 // start, sees: the words around the names. ending(highest): what follows, by whether no title is higher.

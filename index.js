@@ -858,11 +858,11 @@ export function mountHost({hostWindow, document, getContext, identityLoader = lo
     // A stopped stream saves its text after this event.
     setTimeout(() => settleContinue('final'), 0);
   });
-  on('MESSAGE_RECEIVED', (_index, type) => {
+  on('MESSAGE_RECEIVED', (index, type) => {
     // The continued text is saved: its dates are final.
     if (type === 'continue' || type === 'appendFinal') settleContinue('final');
     // A greeting, a line sent by a command or a picture is no story reply yet.
-    if (!['first_message', 'command', 'extension'].includes(type)) keepPlayed();
+    if (!['first_message', 'command', 'extension'].includes(type)) { keepPlayed(); characterState?.arrived(index); }
     notifyFrame();
   });
   onFirst('GENERATION_ENDED', () => { settleContinue('end'); notifyFrame(); });

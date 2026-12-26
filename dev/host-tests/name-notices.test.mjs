@@ -1,9 +1,10 @@
 // The notices of Infamy and Fame under real replies: where they stand, when they go, their switches and the line that opens a page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeState } from '../extension/ui/workspace-state.js';
+import { freshChatState, normalizeState } from '../extension/ui/workspace-state.js';
 import { fameView, takenIn } from '../extension/ui/reputation.js';
-import { boot, tick } from './st-sim.mjs';
+import { attachReputation } from '../extension/native-reputation.js';
+import { boot, makeContext, tick } from './st-sim.mjs';
 import { chatPage } from './st-page.mjs';
 
 const block = (name, lines) => `<${name}>\n${lines.join('\n')}\n</${name}>`;
@@ -108,4 +109,59 @@ test('Who admires you comes from the persona, and the page keeps the same words 
   await visit(state => { state.values['story.pronouns'] = 'he'; });
   assert.match(good(7), /^Men offer you winks and adore you\. /);
   done();
+});
+
+test('Notices come in moving under the reply just written, not when a chat is opened, swiped back or edited', async () => {
+  const { st, page, all, says, done } = await open(talk(tells(fame(GOOD)), tells(fame(THEFT)))), isNew = index => /is-new/.test(page.row(index).querySelector('.radiance-notices').className);
+  assert.deepEqual([all(), isNew(3)], [['3'], false], 'an opened chat');
+  await says(tells(fame('Deed: Lied to the abbot | Among: Royal Knights | Seen as: condemned | Weight: major | Source: a monk')));
+  assert.deepEqual([all(), isNew(5)], [['3', '5'], true]);
+  await st.swipeNew({ streaming: false, text: tells(fame('Deed: Burned the mill | Among: Merchants | Seen as: condemned | Weight: major | Source: a boy')) }); await settle();
+  assert.ok(isNew(5), 'another version, written just now');
+  await st.swipeTo(0); await settle();
+  assert.deepEqual([all(), isNew(5)], [['3', '5'], false], 'the version before it');
+  st.chat[5].mes = tells(fame('Deed: Broke the bell | Among: Merchants | Seen as: condemned | Weight: major | Source: a boy')); await st.emit('MESSAGE_UPDATED', 5); await settle();
+  assert.deepEqual([all(), isNew(5)], [['3', '5'], false], 'edited by hand');
+  done();
+});
+
+test('What replies did is read anew only when a reply, a place, a setting or you changed', () => {
+  const chat = talk(tells(fame(GOOD, `${RUMOR.replace('sold the children', 'poisoned the well')} | New: yes`), block('World_State', ['Loc: Harbor'])), tells(fame(THEFT, RUMOR))), state = freshChatState(), ctx = makeContext(chat);
+  const tracker = attachReputation({ getContext: () => ctx, currentScope: () => 'chat', storage: { getItem: () => JSON.stringify(state) }, isReleaseSelected: () => true });
+  let last = tracker.turns().get(4);
+  const says = () => last.lines.map(line => line.say ?? line.title), kept = () => { const now = tracker.turns().get(4), same = now.lines[0] === last.lines[0]; last = now; return same; };
+  assert.deepEqual(says(), ['Distrusted', 0, 2]);
+  chat.push({ name: 'Ari', is_user: true, mes: 'Go on.', send_date: at(9) }, said(PLAIN, 10));
+  assert.ok(kept(), 'your message, and a reply that says nothing about it');
+  chat[1].mes = chat[1].mes.replace('Harbor', 'Arlam Village');
+  assert.ok(!kept(), 'the story was somewhere else');
+  assert.deepEqual(says(), ['Distrusted', 0, 1]);
+  chat[3].mes = tells(fame(THEFT));
+  assert.ok(!kept());
+  assert.deepEqual(says(), ['Distrusted', 0]);
+  for (const change of [() => { state.values['world.currencies'] = ['crowns']; }, () => { ctx.name1 = 'Kai'; }, () => { chat[1].is_system = true; }]) { change(); assert.ok(!kept()); }
+  tracker.dispose();
+});
+
+test('The last lines of a new reply stay in view above tall notices, with an open bar under them and without one', async () => {
+  for (const bars of [false, true]) {
+    const { page, says, pane, done } = await open(talk(tells(fame(GOOD)), PLAIN), { 'blockStack.order': ['world', 'inventory', 'quests', 'body', ...(bars ? ['bonds', 'chatter'] : [])] });
+    const chat = page.chat, El = chat.constructor, VIEW = 600, TEXT = 300, PANE = 900, part = (row, name) => row.querySelector(`.radiance-${name}`), has = (row, name) => part(row, name) ? PANE : 0;
+    const tall = row => TEXT + has(row, 'notices') + (part(row, 'cstate')?.classList.contains('is-open') ? PANE : 0), full = () => chat.children.reduce((sum, row) => sum + tall(row), 0);
+    let top = 0;
+    Object.defineProperty(chat, 'scrollTop', { get: () => top, set: value => { top = Math.max(0, Math.min(value, full() - VIEW)); } });
+    Object.defineProperties(chat, { clientHeight: { value: VIEW }, scrollHeight: { get: full } });
+    El.prototype.getBoundingClientRect = function () {
+      if (this === chat) return { top: 0, bottom: VIEW };
+      const row = chat.children.find(node => node.contains(this)), from = chat.children.slice(0, chat.children.indexOf(row)).reduce((sum, node) => sum + tall(node), 0) - top;
+      return { top: from + (this === part(row, 'notices') ? TEXT : this === part(row, 'cstate') ? TEXT + has(row, 'notices') : 0), bottom: from + TEXT };
+    };
+    const end = () => { chat.scrollTop = 1e6; for (const run of chat.listeners.scroll ?? []) run(); };
+    try {
+      end(); await says(tells(fame(THEFT), block('NPC_Inner_Chatter', ['Mira: Hm.']))); end();
+      assert.ok(pane(5) && !!part(page.row(5), 'cstate') === bars);
+      assert.equal(page.row(5).querySelector('.mes_text').getBoundingClientRect().bottom, VIEW / 4);
+    } finally { delete El.prototype.getBoundingClientRect; }
+    done();
+  }
 });

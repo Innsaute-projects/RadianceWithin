@@ -1,6 +1,7 @@
 // The notice under a reply that changed a title of Standing, above the Character State bar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { boot, tick } from './st-sim.mjs';
 import { chatPage } from './st-page.mjs';
 import { normalizeState } from '../extension/ui/workspace-state.js';
@@ -370,4 +371,11 @@ test('The notices are only a display: the messages and what the AI receives have
   assert.equal(await asked(), sent);
   assert.equal(JSON.stringify(st.chat), before);
   done();
+});
+
+test('SillyTavern\u2019s own look for every element and for small text does not reach the words of a notice', () => {
+  const css = readFileSync(new URL('../extension/host-character-state.css', import.meta.url), 'utf8');
+  // style.css: * { text-shadow: the theme's } and small { opacity: .7 }.
+  assert.match(css, /\.radiance-notices \.radiance-notice \* \{ text-shadow: inherit; \}/);
+  assert.match(css, /\.radiance-notices \.radiance-rival-notice small \{[^}]*opacity: 1;/);
 });

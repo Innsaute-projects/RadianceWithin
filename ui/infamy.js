@@ -18,7 +18,7 @@ const TURNS_MAX = 40, LINES_MAX = 16, NAME_MAX = 120;
 // organization. The lines have an order of their own, so a saved one keeps its number: add at the end.
 export const SAYINGS = Object.freeze({
   deeds: [['Word among the people spreads about the things you’ve done.'], ['News about your recent course of action has caught up with the people.'], ['Conversations stop when you come near.', 'here'], ['The world knows what you did.', 'wide']],
-  rumors: [['There are bad rumors circling around you.', 'away'], ['{who} are looking away from you and whispering between each other.', 'here'], ['There are bad rumors about you circling among {who}.', 'away']],
+  rumors: [['There are bad rumors circling around you.'], ['{who} are looking away from you and whispering between each other.', 'here'], ['There are bad rumors about you circling among {who}.', 'away']],
   bounty: [['You have a strange feeling of being followed.'], ['You feel people staring at you with odd intents.', 'here'], ['You feel like you’re being watched.'], ['A stranger looks at your face a moment too long.', 'here']],
   tie: [['{who} recognize you as a member of {org}.', 'narrow'], ['The world now brands you as an associate of {org}.', 'wide']],
   goodDeeds: [['The good things you’ve done have caught up with the people.'], ['Good news about you spreads like wildfire.'], ['The world seems better today.']],
@@ -34,20 +34,26 @@ function nextSaying(line, has, last) {
 }
 
 // ------------------------------------------------------------------ names --
-const FOLK = /^(?:people|folks?|residents?|citizens?|villagers?|townsfolk|townspeople|townsmen|inhabitants|locals|commoners|peasants|farmers|merchants|traders|vendors|shopkeepers|guests|patrons|knights|guards|guardsmen|watchmen|soldiers|sailors|mercenaries|adventurers|hunters|bandits|thieves|nobles|nobility|clergy|priests|monks|mages|students|teachers|servants|maids|workers|estate workers|refugees|travell?ers|onlookers|bystanders|witnesses|elders|children|members|worshippers|cultists)$/i;
+const FOLK = /^(?:people|folks?|residents?|citizens?|villagers?|townsfolk|townspeople|townsmen|inhabitants|locals|commoners|peasants|farmers|merchants|traders|vendors|shopkeepers|guests|patrons|knights|guards|guardsmen|watchmen|soldiers|sailors|mercenaries|adventurers|hunters|bandits|thieves|nobles|nobility|clergy|priests|monks|mages|students|teachers|servants|maids|workers|refugees|travell?ers|onlookers|bystanders|witnesses|elders|children|members|worshippers|cultists|dwellers|beggars|orphans|regulars|customers|passengers|candidates|followers|fans|supporters|classmates|schoolmates|colleagues|co-?workers|neighbou?rs|friends|allies|enemies|pirates|smugglers|thugs|gangsters|criminals|prisoners|slaves|pilgrims|nuns|sisters|brothers|healers|doctors|nurses|scholars|smiths|craftsmen|fishermen|men|women|noble(?:men|women)|officers|officials|troops|rebels|crowds|elves|dwarves|goblins|demi-?humans|beastfolk)$/i;
 // Names that need "the" before them: the Adventurers' Guild, the capital.
-const NEEDS_THE = /\b(?:guild|order|watch|church|cult|clan|faction|army|company|court|council|crew|gang|syndicate|academy|school|police|agency|union|party|camp|corps|temple|tribe|militia|household|staff|family|slums?|market|district|quarter|empire|kingdom|capital|public)$/i;
-// "Emilia's camp" is somebody's own; "Witch's Cult" and "Adventurers' Guild" are what they are called.
-const OWNED = /^(?!(?:witch|king|queen|knight|merchant|thief|hunter|lord|emperor|dragon|adventurer|sinner|god|devil|demon)['’]s\b)\S+['’]s\s/i;
-const withThe = name => /^the\s/i.test(name) ? `the ${name.slice(4)}` : NEEDS_THE.test(name) && !OWNED.test(name) && !/^house\s/i.test(name) ? `the ${name}` : name;
+const NEEDS_THE = /\b(?:guild|order|watch|guard|church|cult|clan|faction|army|company|court|council|crew|gang|syndicate|academy|school|police|agency|association|alliance|union|party|camp|corps|patrol|garrison|division|fleet|caravan|pack|temple|tribe|militia|household|staff|family|slums?|market|district|quarter|quarters|docks|domain|region|province|empire|kingdom|capital|neighbou?rhood|underworld|public|press)$/i;
+// A place without a name of its own, or named after its kind: "the village", "the City of Priestella".
+const PLAIN_PLACE = /^(?:village|town|city|mansion|manor|castle|palace|estate|inn|tavern|harbou?r|port|island|sanctuary)$|^(?:village|town|city|house|isle|island|port)\s+of\s/i;
+// "Emilia's camp" and "Captain Holt's men" are somebody's own; "Witch's Cult" and "Adventurers' Guild" are what they are called.
+const OWNED = /^(?:(?:\S+\s){0,2}?(?!(?:witch|king|queen|knight|merchant|thief|hunter|lord|emperor|dragon|adventurer|sinner|god|devil|demon|captain|elder|mansion|manor|castle|village|town|city|capital|kingdom|guild|church|academy|school)['’]s\b)\S+['’]s|my|his|her|their|our)\s/i;
+// The words that say what it is: "Order" of "Order of the Silver Rose".
+const headOf = name => name.split(/\s+(?:of|at|in|on|from|near|around|who|that)\s/i)[0];
+// "The whole village", "the local police".
+const isPlain = name => /^(?:whole|entire|local|nearby|neighbou?ring|surrounding|rest)\s/i.test(name);
+const withThe = name => /^the\s/i.test(name) ? `the ${name.slice(4)}` : (NEEDS_THE.test(headOf(name)) || PLAIN_PLACE.test(name) || isPlain(name)) && !OWNED.test(name) && !/^house\s(?!of\s)/i.test(name) ? `the ${isPlain(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name}` : name;
 // An organization inside a sentence: "the Royal Knights", "the Witch's Cult", "House Astrea".
-const nameOf = name => FOLK.test(name.split(/\s+/).at(-1)) && !/^the\s/i.test(name) && !OWNED.test(name) ? `the ${name}` : withThe(name);
+const nameOf = name => [name, headOf(name)].some(part => FOLK.test(part.split(/\s+/).at(-1))) && !/^the\s/i.test(name) && !OWNED.test(name) ? `the ${name}` : withThe(name);
 // A group inside a sentence, always more than one person: "the Arlam villagers", "the people of Arlam Village".
 export function peopleOf(name) {
   if (/^the public$/i.test(name)) return 'people everywhere';
-  const plain = name.replace(/^the\s+/i, ''), head = plain.split(/\s+(?:of|at|in|on|from|near|around|who|that)\s/i)[0], last = head.split(/\s+/).at(-1);
+  const plain = name.replace(/^the\s+/i, ''), head = headOf(plain), last = head.split(/\s+/).at(-1);
   if (!FOLK.test(last)) return `the people of ${withThe(name)}`;
-  return OWNED.test(plain) ? plain : `the ${head === last ? plain.charAt(0).toLowerCase() + plain.slice(1) : plain}`;
+  return OWNED.test(plain) ? plain : `the ${head === last || isPlain(plain) ? plain.charAt(0).toLowerCase() + plain.slice(1) : plain}`;
 }
 
 // ------------------------------------------------------------- comparing --
@@ -99,14 +105,31 @@ export function turnLines(before, after, audiences, { isHere = () => false, admi
   return lines.sort((a, b) => !!a.good - !!b.good || TURN_KINDS.indexOf(a.kind) - TURN_KINDS.indexOf(b.kind)).slice(0, LINES_MAX);
 }
 
+// What the persona says of its own gender: 'he', 'she' or ''. "Non-binary" is an answer too, and another
+// person's "a kind girl" is none where the text goes on with "he".
+function sexIn(text) {
+  for (const label of ['gender', 'pronouns?', 'sex']) {
+    const [, mark, value] = new RegExp(`\\b${label}\\b(["'*)\\]]*\\s*[:=(\\[>|]\\W*|\\W{1,8})([^\\n.;)\\]}<"]{0,60})`, 'i').exec(text) ?? [], stated = /[:=([>|]/.test(mark ?? '');
+    const said = (stated ? /^(?:f|m)\b|\b(?:(?:fe)?male|man|boy|he|woman|girl|she|they|none|non-?binary|gender-?(?:fluid|queer|less)|agender)\b/i : /^(?:(?:fe)?male|man|boy|he|woman|girl|she)\b/i).exec(value ?? '')?.[0].toLowerCase();
+    if (said) return /^(?:f|female|woman|girl|she)$/.test(said) ? 'she' : /^(?:they|non|gender|agender)/.test(said) ? '' : 'he';
+    if (stated && label !== 'sex') return '';
+  }
+  const male = /\b(?:male|man|boy)\b/i.test(text), female = /\b(?:female|woman|girl)\b/i.test(text), first = /\b(?:(he|him|his|himself)|she|hers?|herself)\b/i.exec(text);
+  return male === female || /\b(?:non-?binary|gender-?(?:fluid|queer)|agender|they\/them)\b/i.test(text) || (first && !!first[1] !== male) ? '' : male ? 'he' : 'she';
+}
+// Whether a girl may be under 18. Only an age that is said counts as grown up; without one, any number that
+// could be her age does not. The line it keeps away is missed less than it would hurt.
+function mayBeMinor(said) {
+  const text = said.replace(/(\d)[.,](?=\d{3}\b)/g, '$1');
+  const ages = [...text.matchAll(/\bage[ds]?\b(?:\W|\b(?:is|about|around|only|just|roughly|nearly|almost|looks?|appears?|seems?)\b){0,8}(\d{1,4})|\byears?\W{0,4}(\d{1,3})\b|\b(\d{1,4})\W{0,2}(?:years?\b|yrs?\b|y\W?o\b)|\b(?:is|am|i['’]m|turn(?:s|ed|ing)|looks?|appears?|seems?)\s+(?:[a-z]+\s+){0,2}(\d{1,3})\b(?!\s?(?:['’.]|f(?:ee|oo)?t))|[,(|]\s*(\d{1,2})\s*(?=[,)|]|$)/gi)].map(match => Number(match.slice(1).find(Boolean)));
+  return ages.some(age => age < 18) || (!ages.length && /(?<![\d.,'’])(?:[1-9]|1[0-7])(?![\d'’]|[.,]\d)/.test(text))
+    || /\b(?:(?:pre-?)?teen\w*|tween|underage|minor|child|kid|loli|(?:little|young) girl|school-?girl|(?:high|middle|elementary|primary)[ -]school(?:er|girl| student)|(?:thir|four|fif|six|seven)teen|(?:five|six|seven|eight|nine|ten|eleven|twelve)[ -]years?[ -](?:old|of age))\b/i.test(text);
+}
 // Who admires the player: by the pronouns on the Settings page ('he', 'she', 'they' or ''), and
 // without them by what the persona says. '' when neither tells, and for a girl who is not grown up.
 export function admirersOf(pronouns, persona = '') {
-  const text = String(persona ?? '').slice(0, 20000), said = /\b(?:gender|sex|pronouns?)\b\W{0,8}(fe)?(male|man|woman|boy|girl|he|she)\b/i.exec(text), male = /\b(?:male|man|boy)\b/i.test(text), female = /\b(?:female|woman|girl)\b/i.test(text);
-  const sex = pronouns || (said ? said[1] || /^(?:woman|girl|she)$/i.test(said[2]) ? 'she' : 'he' : male !== female ? male ? 'he' : 'she' : '');
-  if (sex !== 'she') return sex === 'he' ? 'girls' : '';
-  const ages = [...text.matchAll(/\b(?:age[ds]?|years?)\W{0,4}(\d{1,3})\b|\b(\d{1,3})\W{0,2}(?:years?|yrs?|y\/?o)\b/gi)].map(match => Number(match[1] ?? match[2]));
-  return ages.some(age => age < 18) || /\b(?:teen\w*|underage|minor|child|kid|schoolgirl|little girl|(?:thir|four|fif|six|seven)teen)\b/i.test(text) ? '' : 'men';
+  const text = String(persona ?? '').slice(0, 20000).normalize('NFKC'), sex = pronouns || sexIn(text);
+  return sex === 'he' ? 'girls' : sex === 'she' && !mayBeMinor(text) ? 'men' : '';
 }
 
 // ---------------------------------------------------------------- keeping --

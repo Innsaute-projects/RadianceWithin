@@ -71,6 +71,15 @@ export function attachReputation({ getContext, currentScope, storage, isReleaseS
       absorbed: v['reputation.absorbed'], tail: absorbedTail(v), playerNames: [user, publicName(v)], people: peopleOf(v, found.people), currencies: list(v['world.currencies']),
       filled: typeof v['reputation.filled'] === 'boolean' ? v['reputation.filled'] : null, timeAt: time.timeAt, placeAt: time.placeAt, admirers: admirers(v), turns: list(v['reputation.turns']) });
   }
+  // What each reply did, read anew only once something it is told from is another: not for a message of
+  // yours, for the start of a reply, or for one that says nothing about it.
+  let kept = { from: [], turns: [] };
+  function turnsOf(v, saved, chat, user) {
+    const { replies, people } = read(chat), time = storyTime(v, chat, -1, user);
+    const from = [saved, user, admirers(v), ...people, ...replies.flatMap(({ key, ops, index, hidden }) => [key, ops, index, hidden, time.timeAt(index), time.placeAt(index)])];
+    if (from.length !== kept.from.length || from.some((item, i) => item !== kept.from[i])) kept = { from, turns: fameOf(v, chat, -1, user).turns };
+    return kept.turns;
+  }
   // What people know as this reply should see it. A swipe or regeneration
   // replaces the last reply, so that reply's own update does not count yet.
   function promptFor(scope, type) {
@@ -93,10 +102,10 @@ export function attachReputation({ getContext, currentScope, storage, isReleaseS
     },
     // What each reply did to the player's name, by the message's number; null while both notices are off.
     turns() {
-      const v = values(currentScope()), on = nameNotices(v);
+      const scope = currentScope(), v = values(scope), on = nameNotices(v);
       if (!on.infamy && !on.fame) return null;
       const chat = getContext().chat, places = new Map(read(chat).replies.map(reply => [reply.key, reply.index + 1])), byReply = new Map();
-      if (places.size) for (const turn of fameOf(v, chat, -1, userName()).turns) {
+      if (places.size) for (const turn of turnsOf(v, storage.getItem(scope), chat, userName())) {
         const lines = turn.lines.filter(line => line.good ? on.fame : on.infamy);
         if (lines.length && places.has(turn.key)) byReply.set(places.get(turn.key), { ...turn, lines });
       }

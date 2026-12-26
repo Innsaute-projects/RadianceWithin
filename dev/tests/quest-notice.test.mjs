@@ -78,6 +78,10 @@ test('each reply counts once for a quest, and nothing is told twice', () => {
   ]) says(bodies, expected, bodies.join(' // '));
 });
 
+test('a long quest keeps the notice of the reply that took it on, also once it was taken in', () => {
+  says([OFFER, YES, ...Array.from({ length: 30 }, (_, n) => `Progress: Goblin hunt | Goal: Goblins defeated ${n + 1}/50 (he fights on)`)], ['2 accepted Goblin hunt']);
+});
+
 test('titles stay as they were given, in any language, and short enough to read', () => {
   const long = `Find out ${'who carved the little wooden animals and '.repeat(5)}thank them`;
   for (const [line, title] of [['Accepted: Quest: Deliver a letter', 'Deliver a letter'], ['Accepted: Side Quest: Deliver a letter.', 'Deliver a letter.'], ['Accepted: Operation Dawn: Secure the gate (he nods)', 'Operation Dawn: Secure the gate'], ['Accepted: "The "Old Gate" problem"', 'The "Old Gate" problem'],

@@ -119,6 +119,8 @@ body.documentstyle #chat .radiance-notices { margin-left: 20px; margin-right: 0;
 .radiance-notices .radiance-notice.is-down { --tone: #e08f86; --tone-text: #f5b9b1; }
 .radiance-notices .radiance-notice::before { content: ''; position: absolute; inset: 3px; border: 1px solid color-mix(in srgb, var(--tone) 17%, transparent); border-radius: 7px; pointer-events: none; }
 .radiance-notices .radiance-notice-text { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+/* SillyTavern gives every element the theme's text shadow, a pale glow in light themes. */
+.radiance-notices .radiance-notice * { text-shadow: inherit; }
 .radiance-notices .radiance-notice :is(b, strong) { font-weight: 650; }
 .radiance-notices .radiance-notice b { color: #f5e6c9; }
 .radiance-notices .radiance-notice strong { color: var(--tone-text); }
@@ -136,7 +138,7 @@ body.documentstyle #chat .radiance-notices { margin-left: 20px; margin-right: 0;
 .radiance-notices .radiance-rival-sword:last-child { transform: rotate(-12deg); }
 .radiance-notices .radiance-rival-answers { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
 .radiance-notices .radiance-rival-answers button { min-width: 92px; padding: 4px 14px; color: #eceae6; background: #ffffff12; border: 1px solid #b9bcc255; border-radius: 4px; font-size: .92em; font-weight: 600; text-align: center; }
-.radiance-notices .radiance-rival-notice small { display: block; margin-top: 7px; color: #cdd0d6; font-size: .8em; line-height: 1.3; text-shadow: none; }
+.radiance-notices .radiance-rival-notice small { display: block; margin-top: 7px; color: #cdd0d6; font-size: .8em; line-height: 1.3; opacity: 1; text-shadow: none; }
 .radiance-notices .radiance-rival-answers button:hover { background: #ffffff26; border-color: #d5d8de99; }
 .radiance-notices .radiance-rival-answers button:focus-visible { outline: 2px solid #eceae6; outline-offset: 2px; }
 

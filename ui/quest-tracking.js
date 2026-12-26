@@ -386,6 +386,8 @@ const goalText = item => item.target === 1 ? item.text : `${item.text} ${item.cu
 
 // The entries that take a quest on or end it; one that is given up or turned down is over without a turn.
 const TURNS = { 'Taken on': 'accepted', 'Taken up again': 'accepted', Completed: 'completed', Failed: 'failed', 'Given up': '', 'Turned down': '' };
+// The latest entries, but never without the ones that took it on or ended it: the notices of old replies are read from those.
+const shortLog = log => { let over = log.length - QUEST_LIMITS.log; return log.filter(entry => entry.reply || over-- <= 0).slice(-QUEST_LIMITS.log); };
 // timeAt: the story time at a message, from which a deadline counts.
 export function projectQuests(records, replies, { absorbed = [], tail = null, playerNames = [], timeAt = null } = {}) {
   const view = { records: normalizeQuests(Array.isArray(records) ? records : []), events: [], turns: [], lastUpdate: null, dropped: 0 };
@@ -606,7 +608,7 @@ export function projectQuests(records, replies, { absorbed = [], tail = null, pl
       // Of a long entry the end is what counts: "Completed" stays when the goals before it are cut short.
       const news = lines.join('. '), room = QUEST_LIMITS.logText - news.length - 2;
       const entry = { at, text: clip([same && room > 0 ? clip(same.text, room) : same?.text, news].filter(Boolean).join('. '), QUEST_LIMITS.logText), ...(reason ? { reason: clip(reason, QUEST_LIMITS.logText) } : {}), ...(lines.some(line => line in TURNS) ? { reply: reply.key } : same?.reply ? { reply: same.reply } : {}) };
-      next.log = [...(same ? next.log.slice(0, -1) : next.log), entry].slice(-QUEST_LIMITS.log);
+      next.log = shortLog([...(same ? next.log.slice(0, -1) : next.log), entry]);
       const [clean] = normalizeQuests([next]);
       if (!clean) { view.dropped++; continue; }
       // The latest changed quest comes first, as with the author's own changes.

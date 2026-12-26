@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.13 (2026-12-26)
+
+The notices of Standing, quests, rivals, Infamy and Fame were checked again, one by one and all together under one reply. Fixed:
+
+- **Fame and Infamy**
+  - "Admired (he saved them from danger)" counted as an opinion that divides people, and "loved", "furious" or "disgusted" as none at all. Both are read right now, for the titles too.
+  - A bounty by "bandits" or "the underworld" was red, and one by the "Thieves' Bane Guild" green. When the law and criminals posted the same headline, the second bounty was lost.
+  - A price on another person counted as yours when only Bonds knew them.
+  - The line with the men could show for a girl under 18 when her age was written in an unusual way.
+  - "Knight in training" was read as a tie to an organization called "training".
+  - Groups and organizations read right in more sentences, such as "the people of the Order of the Silver Rose".
+  - Bad rumors no longer repeat the same line where people are around you, and no line comes twice after a swipe that follows a change by hand.
+- **Quests:** "You've accepted" stays under its reply when a long quest is changed by hand.
+- **Rivals:** a double click on Accept or Deny answers one rival, not the next one as well.
+- **On the page**
+  - Notices move in and shine only under a reply that was just written, no longer when you open a chat, swipe back or edit.
+  - Under a reply with tall notices the chat keeps its last lines in view.
+  - Light themes no longer blur or dim the words of two notices.
+  - Long chats are faster: with 100 replies that report something, a message of yours took 77 ms and now takes about 20.
+
+All tests passed on this version. It was also tried in SillyTavern with one real story reply that brought a red and a green notice at once, "Widely condemned" by the villagers and "Distrusted" by the Royal Knights in one pane and "Celebrated" in the other: they came in once, in the right order, with the end of the reply in view, and nothing moved when the chat was opened. The other fixes were tested with written examples and on a model of SillyTavern's page only. Group chats and the export and import of a chat with notices were not tried.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.12 (2026-12-26)
 
 - **A notice when people think better of you.** The counterpart of the infamy notice: a pane of polished green glass with a shield on its edge, sparkles at the sides and one streak of light that runs over it when it comes in. It has everything that reply did in one pane:

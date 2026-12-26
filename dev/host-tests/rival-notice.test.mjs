@@ -158,3 +158,14 @@ test('Nothing of the notice is sent, and a story asks for no more than before', 
   assert.doesNotMatch(sent.join('\n'), /would like to become|radiance-rival/);
   done();
 });
+
+test('A double click answers one rival, not the one that moves up in its place, and opens no page', async () => {
+  const { page, all, press, visit, done } = await open(talk(MET, tells(rivals(JULIUS, KAI))));
+  assert.deepEqual(all(), { 3: [asks('Julius Juukulius'), asks('Kai')] });
+  await press(3, 'accept');
+  const node = page.row(3).querySelector('.radiance-notices');
+  node.listeners.click[0]({ target: node.querySelector('[data-answer="accept"]'), detail: 2 }); await settle();
+  assert.deepEqual(all(), { 3: [asks('Kai')] });
+  assert.deepEqual(await visit(), { proposals: ['Kai'], rivals: ['Julius Juukulius'], dismissed: 0 });
+  done();
+});
