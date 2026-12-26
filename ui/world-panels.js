@@ -5,7 +5,7 @@
 import { icon as sharedIcon, esc, card, editedField, get, touched } from './ui.js';
 import {
   cardSignature, ARC_PHASES, CARD_FEEDS, CARD_LIMITS, FEED_PART, NPC_FIELDS, OFFSCREEN_LAPSE, PLAYER_FIELDS, SCENE_FIELDS, SCENE_PACES, SEASON_NAMES, WORLD_ABSORBED_MAX, WORLD_LIMITS, WORLD_PARTS,
-  belongingsParts, cardFeed, cardValue, emptyPerson, handsParts, normalizeCard, normalizeOff, partTracked, placeOf, projectWorld, rebaseWorld, recordChange, sameCurrency, sameItem, sameLabel, sameName, startingWorld, threadList, trackedReplies, wealthRows, worldPrompt, worldValues,
+  belongingsParts, cardFeed, cardValue, emptyPerson, handsParts, normalizeCard, normalizeOff, partTracked, placeOf, projectWorld, isPlayerName, rebaseWorld, recordChange, sameCurrency, sameItem, sameLabel, sameName, samePlace, startingWorld, threadList, trackedReplies, wealthRows, worldPrompt, worldValues,
 } from './world-model.js';
 import { addMinutes, clockValue, sceneTime, storyClock } from './world-clock.js';
 import { findStatusBlock } from './card-status.js';
@@ -98,6 +98,22 @@ export function worldView(state, replies = worldReplies(state), now = Date.now()
   view.clock = clock;
   return view;
 }
+// What positions said before the ones shown, since the story came to this place: the newest four of each
+// person, newest first.
+function earlierPositions(replies, location) {
+  const said = [];
+  let here = true;
+  for (let i = replies.length - 1; i >= 0 && here && said.length < 120; i--) {
+    const ops = Array.isArray(replies[i]?.ops) && replies[i].part !== 'inventory' ? replies[i].ops : [];
+    here = !ops.some(op => op?.op === 'scene' && op.field === 'location' && op.value && !samePlace(op.value, location));
+    // The reply that brought the story here may have said the position before its new place.
+    if (here) said.push(...ops.filter(op => op?.op === 'set' && op.field === 'position' && typeof op.value === 'string' && op.value.trim()).reverse());
+  }
+  return (isWho, now) => {
+    const was = [...new Set(said.filter(op => isWho(op.who)).map(op => op.value))].filter(value => value !== now).slice(0, 4);
+    return was.length ? { was } : {};
+  };
+}
 // Where the story has been and is now, for the Building Layout: every location
 // line of this chat's replies (and of the character's status block) in order,
 // the location shown now, and who is in the scene.
@@ -118,13 +134,13 @@ export function worldPlaces(state) {
     }
     history.sort((a, b) => a.index - b.index);
   }
-  const latest = history.at(-1)?.value === view.scene.location ? history.at(-1).index : null;
+  const latest = history.at(-1)?.value === view.scene.location ? history.at(-1).index : null, was = off.has('position') || off.has('location') ? () => ({}) : earlierPositions(replies, view.scene.location);
   return {
     tracking: state.nativeMode === true && tracking(state), requested: order(state).includes('world'), locationOff: off.has('location'),
     location: off.has('location') ? '' : view.scene.location || '', latest, history,
     // What a part that is switched off last held says nothing about now.
-    cast: off.has('cast') ? [] : presentOf(view).map(person => ({ name: person.name, position: off.has('position') ? '' : person.position || '' })),
-    user: userName(state), userPosition: off.has('player') || off.has('position') ? '' : view.player?.position || '',
+    cast: off.has('cast') ? [] : presentOf(view).map(person => ({ name: person.name, position: off.has('position') ? '' : person.position || '', ...was(who => sameName(who, person.name), person.position) })),
+    user: userName(state), userPosition: off.has('player') || off.has('position') ? '' : view.player?.position || '', userWas: off.has('player') ? [] : was(who => isPlayerName(who, [userName(state), ...(Array.isArray(state.host?.worldState?.aliases) ? state.host.worldState.aliases : [])].filter(Boolean)), view.player?.position).was ?? [],
   };
 }
 // The author's save: the stored clock now holds the time shown, and runs on from this moment.

@@ -24,6 +24,7 @@ import {handleSeedsAction,renderSeedsSection} from './seeds.js';
 import {renderWritingCheck,handleWritingAction} from './writing-check.js';
 import {DOCK_SIZE,dockSettings,peopleInWindow,renderDock} from './world-dock.js';
 import {shownBlocks,windowTabs} from './reply-panels.js';
+import {lastPlace,movedPlaces} from './message-place.js';
 import {releaseName} from '../release/contract.js';
 import {STORAGE_KEY,LEGACY_STORAGE_KEYS,EXPORT_FORMAT,defaultValues,freshState,normalizeState,freshChatState} from './workspace-state.js';
 
@@ -83,19 +84,21 @@ function leaveRepliesBehind() {
   if (!nativeMode) return;
   for (const [part, name] of STORY_PARTS) if (Array.isArray(state.values[`${name}.absorbed`])) state.values[`${name}.absorbed`] = [...new Set([...state.values[`${name}.absorbed`], ...replyKeys(part)])].slice(-20000);
 }
-// A workspace from another chat names that chat's last reply. Here it would hide a reply that
-// happens to stand at the same place, so it is forgotten when no reply taken in is one of this chat's.
+// A workspace from another chat names that chat's messages. Here such a number would hide a reply that
+// happens to stand at the same place, or be a message still to come. So when no reply taken in is one of
+// this chat's, all of them count as before its first one, as after "Continue in a new chat".
 function forgetOtherChat() {
   if (!nativeMode) return;
+  let known = false, shared = false;
   for (const [part, name] of STORY_PARTS) {
-    const taken = state.values[`${name}.absorbed`];
-    const tailed = Object.hasOwn(state.values, `${name}.tailIndex`);
-    if (!(tailed && state.values[`${name}.tailIndex`] >= 0) && !state.values[`${name}.before`]) continue;
-    const here = new Set(replyKeys(part));
-    if (Array.isArray(taken) && taken.some(key => here.has(key))) continue;
-    if (tailed) { state.values[`${name}.tailIndex`] = -1; state.values[`${name}.tailKeys`] = []; }
+    const taken = state.values[`${name}.absorbed`], here = new Set(replyKeys(part));
+    known ||= Array.isArray(taken) && taken.length > 0;
+    if (Array.isArray(taken) && taken.some(key => here.has(key))) { shared = true; continue; }
+    if (Object.hasOwn(state.values, `${name}.tailIndex`)) { state.values[`${name}.tailIndex`] = -1; state.values[`${name}.tailKeys`] = []; }
     if (state.values[`${name}.before`]) state.values[`${name}.before`] = null;
   }
+  const last = shared ? 0 : lastPlace(state.values);
+  if (last > (known ? 0 : state.host?.worldState?.latest ?? 0)) state.values = movedPlaces(state.values, last, last);
 }
 // What the replies say, read from the host once for each click or redraw: nothing else runs meanwhile,
 // so only a save can change it.
@@ -210,7 +213,7 @@ function renderSidebar(){
  const category=activeCategory();
  return `<div class="navigation-shell ${sidebarOpen?'open':''}" ${sidebarOpen?'role="dialog" aria-modal="true" aria-label="Workspace navigation"':''}>
  <nav class="workspace-rail" aria-label="Workspace categories"><span class="rail-home" role="img" aria-label="Radiance Within">${icon('spark')}</span><span class="rail-divider" aria-hidden="true"></span>${categories.map(railItem).join('')}<div class="rail-spacer"></div></nav>
- <aside class="sidebar" aria-label="Radiance Within navigation"><div class="brand"><div class="brand-heading"><div class="brand-title">Radiance Within</div>${renderTokenButton()}<button class="icon-btn sidebar-close" data-action="close-nav" aria-label="Close navigation">${icon('close')}</button></div><span class="brand-sub">You Make my Day Brighter</span></div><button class="sidebar-search" data-action="search">${icon('search')}<span>Find a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘ K':'Ctrl K'}</kbd></button><nav class="nav-scroll" aria-label="${esc(category.title)}"><div class="nav-category-heading"><h2>${esc(category.title)}</h2><p>${esc(category.description)}</p></div>${tabs.filter(tab=>tab.group===category.id).map(navItem).join('')}<div class="sidebar-cat" aria-hidden="true"><img src="assets/radiance-sidebar-cat-doodle.png" alt="" width="1254" height="1254" draggable="false"></div></nav><button class="sidebar-note" data-action="getting-started">${icon('help')}<span>Find your way around<br><strong>Workspace guide</strong></span></button><div class="sidebar-bottom"><div class="workspace-profile"><span class="profile-avatar">${icon('cat')}<span class="profile-status online" title="${nativeMode?(noChat()?'No chat open':'Follows this chat'):'Local preview'}"></span></span><div><strong>Your workspace</strong><span>${nativeMode?(noChat()?'No chat open':'Active chat'):'Local preview'}</span></div><button class="icon-btn" data-nav="settings" aria-label="Workspace settings" title="Workspace settings">${icon('settings')}</button></div></div></aside><div id="token-breakdown-popover" class="token-popover" role="tooltip" hidden>${renderTokenBreakdown(state)}</div></div><button class="mobile-overlay ${sidebarOpen?'show':''}" data-action="close-nav" aria-label="Close navigation"></button>`;
+ <aside class="sidebar" aria-label="Radiance Within navigation"><div class="brand"><div class="brand-heading"><div class="brand-title">Radiance Within</div>${renderTokenButton()}<button class="icon-btn sidebar-close" data-action="close-nav" aria-label="Close navigation">${icon('close')}</button></div><span class="brand-sub">You Make my Day Brighter</span></div><button class="sidebar-search" data-action="search">${icon('search')}<span>Find a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘ K':'Ctrl K'}</kbd></button><nav class="nav-scroll" aria-label="${esc(category.title)}"><div class="nav-category-heading"><h2>${esc(category.title)}</h2><p>${esc(category.description)}</p></div>${tabs.filter(tab=>tab.group===category.id).map(navItem).join('')}<div class="sidebar-cat" aria-hidden="true"><img src="assets/radiance-sidebar-cat-doodle.webp" alt="" width="1254" height="1254" draggable="false"></div></nav><button class="sidebar-note" data-action="getting-started">${icon('help')}<span>Find your way around<br><strong>Workspace guide</strong></span></button><div class="sidebar-bottom"><div class="workspace-profile"><span class="profile-avatar">${icon('cat')}<span class="profile-status online" title="${nativeMode?(noChat()?'No chat open':'Follows this chat'):'Local preview'}"></span></span><div><strong>Your workspace</strong><span>${nativeMode?(noChat()?'No chat open':'Active chat'):'Local preview'}</span></div><button class="icon-btn" data-nav="settings" aria-label="Workspace settings" title="Workspace settings">${icon('settings')}</button></div></div></aside><div id="token-breakdown-popover" class="token-popover" role="tooltip" hidden>${renderTokenBreakdown(state)}</div></div><button class="mobile-overlay ${sidebarOpen?'show':''}" data-action="close-nav" aria-label="Close navigation"></button>`;
 }
 function renderToolbar(){const tab=tabs.find(item=>item.id===state.activeTab)||tabs[0];return `<header class="topbar"><div class="topbar-left"><button class="icon-btn mobile-toggle" data-action="mobile-nav" aria-label="Open navigation" aria-expanded="${sidebarOpen}">${icon('menu')}</button><span class="channel-symbol">${icon('hash')}</span><span class="channel-name">${esc(tab.title)}</span></div><button class="toolbar-search" data-action="search" aria-label="Search settings, Control or Command K">${icon('search')}<span>Search settings</span><kbd>Ctrl K</kbd></button><div class="topbar-actions"><button class="btn btn-primary save-button" data-action="save" aria-label="Save changes" title="Save changes">${icon('save')}<span>Save changes</span></button><button class="icon-btn more-button" data-action="toolbar-more" aria-label="More workspace actions" title="More workspace actions">${icon('more')}</button></div></header>`;}
 function renderScopeButton(){

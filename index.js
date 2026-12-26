@@ -31,7 +31,7 @@ import { continueInNewChat, nextChatPlan } from './next-chat.js';
 import { dockSettings, peopleInWindow } from './ui/world-dock.js';
 import { isStoryReply, replyStamps, stamp } from './ui/reply-blocks.js';
 import { PREFERENCES_KEY, keepOwnSettings, keepStarts, preferencesKey, preferencesOf, sameSettings, shareSettings, withPreferences, withStarts } from './preferences.js';
-import { branchValues } from './chat-branch.js';
+import { branchLeft, branchValues } from './chat-branch.js';
 import { createPublicContext } from './story-runtime-context.js';
 import { createHostVersionStore, frameStatus, installFrame } from './engine-versions.js';
 import { createLiveAssembly } from './live-assembly.js';
@@ -187,6 +187,7 @@ export function mountHost({hostWindow, document, getContext, identityLoader = lo
     const build = (base, names) => {
       const state = withPreferences(freshChatState(), base);
       for (const name of names) if (parentValues?.[name] != null && typeof parentValues[name] === typeof state.values[name] && Array.isArray(parentValues[name]) === Array.isArray(state.values[name])) state.values[name] = parentValues[name];
+      if (parentValues) state.values['systems.left'] = branchLeft(parentValues, names);
       return JSON.stringify(state);
     };
     // What is carried must pass the check every save passes, or the chat would open as

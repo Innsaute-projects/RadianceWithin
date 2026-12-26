@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.15 (2026-12-26)
+
+Another look for mistakes in every system, and a faster, lighter extension. No system or feature was taken out, and the story AI is sent the same text as before.
+
+- **Building Layout**
+  - People who did not move stay where they are. Two people in one bed changed places when a reply only described them in other words, such as "propped against the pillows" after "lying on his back". The marker now moves only when the story says so, and two in a bed keep their sides.
+  - After a change of place, people of the last place no longer stand in the new room because a reply says "the three of you" or names "the village" of "the village headwoman".
+  - A building whose name begins with its kind, such as Castle Harrow or the Temple of Ashes, is read as that building.
+- **Dialogue Colors:** a color you chose for somebody without a name stays theirs once the story names them.
+- **Bonds:** notices of Standing stay under their own reply when messages are deleted after a save on the Bonds page.
+- **Blocks:** a new block of your own no longer begins with the text of a deleted block of the same name.
+- **Branches, imports and new chats**
+  - A branch knows which systems were switched off in the chat it comes from.
+  - A workspace imported into another chat moves its story date on again.
+  - After "Continue in a new chat", a clue the story planted stays the story's, and a revealed truth keeps how long ago it came out.
+- **Workspace** ([pull request 4](https://github.com/stalinjozef346-cmyk/RadianceWithin/pull/4) by [Innsaute-glitch](https://github.com/Innsaute-glitch), thank you): a switch no longer blanks the page for a moment, and gold buttons no longer flash dark under the pointer.
+- **Faster:** in a chat of 1,000 messages the work before each reply took about 290 ms and now takes about 150. In one of 200 it went from about 80 ms to 50.
+- **Lighter:** the two large pictures are 0.6 MB instead of 3.6 MB and look the same. Code and styles nothing used are gone.
+
+All tests passed on this version. The text sent to the story AI, the tabs of the World State window and every page of the workspace were compared before and after the work on speed, in chats of 60 and 180 messages, and nothing differed. In SillyTavern it was tried with real story replies: you, Beatrice and Emilia stayed in place through four replies in a bedroom, and every page of the workspace opened. The two people from the last place were found there and are gone after the fix. The other repairs were tested with written examples only. Group chats were not tried.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.14 (2026-12-26)
 
 - **A deed nobody is said to admire or condemn brings no fame.** Before, a deed without an opinion counted as admired, so a robbery could make you Respected. It is kept as neutral until the story says how people see it. This also goes for such deeds from older replies, so a fame title can drop a step after the update. If you changed something on that page by hand, everything recorded before that stays as it was.

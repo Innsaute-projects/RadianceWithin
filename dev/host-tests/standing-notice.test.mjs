@@ -266,6 +266,23 @@ test('A reply that is deleted takes its own change along, also when the same num
   done();
 });
 
+test('Messages deleted after the replies before and behind them were taken into the records leave every notice at its own reply', async () => {
+  const STILL = tells(), { st, all, set, done, says } = await open(talk(MET, UP, STILL, DOWN, STILL, tells('Tomas.Standing: +3 (he owes you)')));
+  const HE = '+ Your standing with Tomas has changed to Familiar', gone = async (index, count) => { for (; count > 0; count--) { st.chat.splice(index, 1); await st.emit('MESSAGE_DELETED', st.chat.length); } await settle(); };
+  const before = { 3: [FAMILIAR], 7: [DISLIKED], 11: [HE] };
+  assert.deepEqual(all(), before);
+  await set('Mira', 'Affection', 38, 39);
+  assert.deepEqual(all(), before);
+  // One message of the player's, then a reply that moved nobody, with what they wrote before it.
+  await gone(4, 1); assert.deepEqual(all(), { 3: [FAMILIAR], 6: [DISLIKED], 10: [HE] });
+  await gone(4, 1); assert.deepEqual(all(), { 3: [FAMILIAR], 5: [DISLIKED], 9: [HE] });
+  await says(STILL); assert.deepEqual(all(), { 3: [FAMILIAR], 5: [DISLIKED], 9: [HE] });
+  // What a deleted reply had changed is in the records; no other reply says it was its own.
+  await gone(2, 2); assert.deepEqual(all(), { 3: [DISLIKED], 7: [HE] });
+  await gone(0, 1); assert.deepEqual(all(), { 2: [DISLIKED], 6: [HE] });
+  done();
+});
+
 test('Two entries the player joined have one notice, under the name they have now', async () => {
   const chat = talk(MET, tells('Mira.Standing: +3 (you kept your word)', 'The captain.Known: Affection 10, Standing 5 (at the gate)'), tells('Rem.Standing: -3 (you laughed at her)'));
   const { page, state, api, save, all, done } = await open(chat);

@@ -29,6 +29,7 @@ import { BLOCK_PLACEMENT, locateHiddenBlocks, replyKey, takenIn } from './reply-
 import { addMinutes, carryDate, clockLine, clockMinutes, clockValue, dateParts, datedInFull, formatClock, latestOf, keepWeek, minutesLater, rollDate, sameDate, splitTime, storyClock, toldClock, weekdayOf, withinPart } from './world-clock.js';
 import { byShorterName, isDescribed, nameBook, nameLine, namingRule, underName } from './story-names.js';
 import { isPlace } from './message-place.js';
+import { remembered } from './remembered.js';
 
 export const WORLD_KEY = /^w[0-9a-f]{16}$/;
 export const WORLD_ABSORBED_MAX = 20000;
@@ -154,16 +155,6 @@ export function cardValue(item, value) {
 // reading afterwards does not undo their edit, a new one does.
 export const cardSignature = entry => `${entry?.path === true ? '→' : ''}${labelFold(entry?.label)}|${squash(entry?.value).slice(0, CARD_LIMITS.value)}`;
 // ------------------------------------------------------------------- text --
-// The same few names are compared thousands of times in a long chat, so what each reads as is kept.
-const remembered = make => {
-  const kept = new Map();
-  return text => {
-    if (typeof text !== 'string' || text.length > 200) return make(text);
-    let known = kept.get(text);
-    if (known === undefined) { if (kept.size > 5000) kept.clear(); kept.set(text, known = make(text)); }
-    return known;
-  };
-};
 const squash = remembered(text => String(text ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim());
 const clip = (text, size) => { const clean = squash(text); return clean.length > size ? clean.slice(0, size - 1).trimEnd() + '…' : clean; };
 // A long description ends after a whole part or word, never in the middle of one.
@@ -1057,6 +1048,8 @@ const NAME_FILLER = new Set('the a an of and old young little big sir lord lady 
 const DROPPED_VOWEL = /[aeiouyаеёиоуыьэюяйαεηιουωσς]$/u;
 const plainWord = word => word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const cased = word => word.toLowerCase() !== word.toUpperCase();
+// Where somebody belongs is no word for them: "the village" is not "the village headwoman".
+const BELONGS = /^(?:village|town|city|capital|kingdom|castle|palace|mansion|manor|estate|house|household|inn|tavern|shop|market|square|street|road|gate|harbou?r|port|dock|temple|church|shrine|guild|school|academy|library|kitchen|stables?|forest|woods|river|mountain|camp|farm|room|door|window|table|counter)s?$/i;
 const spoken = new WeakMap();
 function tokensOf(prose) {
   const tokens = new Map();
@@ -1067,8 +1060,8 @@ function nameWords(name, playerWords) {
   const own = squash(name).normalize('NFC').replace(/[’]/g, "'").split(/[^\p{L}\p{N}\p{M}']+/u).filter(word => /[\p{L}\p{N}]/u.test(word) && !NAME_FILLER.has(word.toLowerCase()));
   // "Kai's mother" is a mother, whoever Kai is.
   const free = own.filter(word => !/'s$/i.test(word) && !playerWords.has(word.toLowerCase()));
-  const kin = free.length < own.length;
-  return (free.length ? free : own.filter(word => !playerWords.has(word.toLowerCase()))).map(word => ({ word: word.replace(/'.*$/, ''), any: kin || isDescribed(name) || !/^\p{Lu}/u.test(word) })).filter(item => item.word);
+  const kin = free.length < own.length, called = isDescribed(name) ? free.filter(word => !BELONGS.test(word)) : free;
+  return (called.length ? called : free.length ? free : own.filter(word => !playerWords.has(word.toLowerCase()))).map(word => ({ word: word.replace(/'.*$/, ''), any: kin || isDescribed(name) || !/^\p{Lu}/u.test(word) })).filter(item => item.word);
 }
 function namedIn({ word, any }, reply, said) {
   if (!cased(word)) {
@@ -1094,6 +1087,13 @@ function speaksOf(reply, person, playerWords) {
 // A reply that says the player went alone, and one that says the company came along.
 const ALONE = /\b(?:alone|by yourself|on your own|sol[oa]|seule?|allein|sozinh[oa]|sam[ao]? jeden)\b|(?<!\p{L})один(?!\p{L})|(?<!\p{L})одна(?!\p{L})|一人で|独自|獨自|혼자/iu;
 const TOGETHER = /\b(?:the others|the rest of (?:them|the)|all of you|you all|the (?:whole )?(?:group|party) (?:\p{L}+)|both of them|the (?:two|three|four|five|six) of (?:you|them))\b/iu;
+const COMPANY = { both: 2, two: 2, three: 3, four: 4, five: 5, six: 6 };
+// "The bedroom is quiet around the three of you", which then speaks of two people, means those two
+// (spoken: how many it speaks of), and nobody else came along.
+const cameAlong = (prose, spoken) => [...prose.matchAll(new RegExp(TOGETHER, 'giu'))].some(([words]) => {
+  const said = /^(?:the )?(\p{L}+) of (you|them)$/iu.exec(words), many = COMPANY[said?.[1].toLowerCase()];
+  return !many || spoken < many - (/you/i.test(said[2]) ? 1 : 0);
+});
 // Who is in the scene, when a reply lists it: Megumin Suite ends every reply with
 // <Scene> / Here: Lona, +Mira / Remote: Kade / </Scene>. Null without such a list.
 const SCENE_LIST = /<Scene>([\s\S]*?)<\/Scene>/gi;
@@ -1204,7 +1204,7 @@ const findThread = (threads, text) => { const exact = threads.findIndex(item => 
 
 // "Dark hood" tells little of what somebody wears; that they wear nothing says it all. Only
 // letters that spell words out are counted: "黒いローブ" is not brief.
-const tooBrief = outfit => !outfit || (outfit.length < 30 && /\p{Script=Latin}/u.test(outfit) && !/^(?:none|nothing|naked|nude|bare|no )/i.test(outfit));
+const tooBrief = remembered(outfit => !outfit || (outfit.length < 30 && /\p{Script=Latin}/u.test(outfit) && !/^(?:none|nothing|naked|nude|bare|no )/i.test(outfit)));
 const unsaidOf = (record, fields) => fields.filter(({ id }) => id !== 'condition' && (id === 'outfit' ? tooBrief(record.outfit) : !record[id]));
 // What a record lacks is asked for in the next four replies, then in every other one: a cat has no more
 // to wear than its collar, and a stranger no opinion yet. view.unsaid counts the replies without it.
@@ -1347,6 +1347,18 @@ export function heldUpdates(absorbed, list) {
   return skip;
 }
 const copies = list => list.map(entry => ({ ...entry }));
+
+// Off screen keeps only those coming back soon: the most recent few, and none who have
+// been away for OFFSCREEN_LAPSE messages or more. In a chat (latest: how long it is), someone
+// recorded away before away times were kept has lapsed too.
+export function stillAround(cast, latest = 0) {
+  const inChat = Number.isSafeInteger(latest) && latest > 0;
+  const away = cast.filter(person => !person.present);
+  const lapsed = away.filter(person => inChat && (!person.awayAt || latest - person.awayAt >= OFFSCREEN_LAPSE));
+  const kept = away.filter(person => !lapsed.includes(person)).map((person, order) => ({ person, order })).sort((a, b) => (b.person.awayAt || 0) - (a.person.awayAt || 0) || b.order - a.order);
+  const gone = new Set([...lapsed, ...kept.slice(OFFSCREEN_LIMIT).map(item => item.person)]);
+  return gone.size ? cast.filter(person => !gone.has(person)) : cast;
+}
 
 // Applies each reply's changes, oldest first, on top of the stored world.
 // Reply numbers are counted from 1, as the chat's message numbers are.
@@ -1494,8 +1506,8 @@ export function projectWorld(stored, replies, { absorbed = [], playerNames = [],
     if (moved) {
       // "She takes your hand and leads you up the stairs" names nobody: whoever the story last spoke
       // of came along, unless it says the player went alone. So did the others when it says so.
-      const present = view.cast.filter(person => person.present), prose = replies.map(reply => reply.prose ?? '').join('\n'), last = Math.max(before, ...present.map(person => person.seenAt === at ? 0 : person.seenAt));
-      if (TOGETHER.test(prose) || (!ALONE.test(prose) && !present.some(person => person.seenAt === at))) for (const person of present) if (person.seenAt === last) person.seenAt = at;
+      const present = view.cast.filter(person => person.present), prose = replies.map(reply => reply.prose ?? '').join('\n'), last = Math.max(before, ...present.map(person => person.seenAt === at ? 0 : person.seenAt)), named = present.filter(person => person.seenAt === at).length;
+      if (cameAlong(prose, named) || (!ALONE.test(prose) && !named)) for (const person of present) if (person.seenAt === last) person.seenAt = at;
       for (const person of view.cast.filter(person => person.present && person.seenAt !== at)) goes(person, at, from);
       // Somebody the reply itself left there ("Offscreen: Halden = at the tavern") is found there again too.
       for (const person of view.cast) if (!person.present && person.awayAt === at && !person.place && samePlace(person.note, from)) person.place = clip(from, SIZE.location);
@@ -1756,18 +1768,8 @@ export function projectWorld(stored, replies, { absorbed = [], playerNames = [],
   countUnsaid();
   blocksBefore(Infinity);
   if (partWay) return view;
-  // Off screen keeps only those coming back soon: the most recent few, and
-  // none who have been away for OFFSCREEN_LAPSE messages or more. In a chat,
-  // someone recorded away before away times were kept has lapsed too. While
-  // Stepped away is switched off, nobody is dropped: they are only not shown.
-  if (!skipPart.has('offscreen')) {
-    const inChat = Number.isSafeInteger(latest) && latest > 0;
-    const away = view.cast.filter(person => !person.present);
-    const lapsed = away.filter(person => inChat && (!person.awayAt || latest - person.awayAt >= OFFSCREEN_LAPSE));
-    const kept = away.filter(person => !lapsed.includes(person)).map((person, order) => ({ person, order })).sort((a, b) => (b.person.awayAt || 0) - (a.person.awayAt || 0) || b.order - a.order);
-    const gone = new Set([...lapsed, ...kept.slice(OFFSCREEN_LIMIT).map(item => item.person)]);
-    if (gone.size) view.cast = view.cast.filter(person => !gone.has(person));
-  }
+  // While Stepped away is switched off, nobody is dropped: they are only not shown.
+  if (!skipPart.has('offscreen')) view.cast = stillAround(view.cast, latest);
   // Saved people no longer say which reply spoke of them last, so in a full scene the replies do.
   if (view.cast.filter(person => person.present).length > PROMPT.present) {
     view.active = new Map();

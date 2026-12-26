@@ -340,7 +340,6 @@ function freeId(prefix, seed, taken) {
 const SEEN_AS = { positive: 'admired', negative: 'condemned', mixed: 'divisive', neutral: 'neutral' };
 export const seenAs = impact => SEEN_AS[impact] || 'neutral';
 const money = bounty => !(bounty.amount > 0) ? 'no sum named' : `${Number(bounty.amount).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${bounty.currency}`;
-export const bountyText = money;
 
 // A rival, a prisoner or a former squire of the Royal Knights is none of theirs, but "Spy for the enemy" and
 // "Member of a rival gang" are somebody's.

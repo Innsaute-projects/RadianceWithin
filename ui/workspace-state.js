@@ -1,5 +1,6 @@
 import { storyDefaults, startNumber } from './story-panels.js';
 import { fittingBlockTag } from './reply-blocks.js';
+import { isPlace } from './message-place.js';
 import { normalizeStoryApprovals } from '../story-runtime-approvals.js';
 import { settingsDefaults } from './settings-panel.js';
 import { SYSTEMS, systemDefaults, systemOn } from './systems.js';
@@ -212,7 +213,8 @@ function normalizeNotebook(value, strict) {
       const text = requiredString(clue, 'text', cluePath, strict);
       if (!text) return null;
       const turn = own(clue, 'turn') ? scalar(clue.turn, 0, `${cluePath}.turn`, strict) : 0;
-      return { turn: Math.max(0, Math.round(turn)), text };
+      // Below zero in a chat that goes on from another one (message-place.js).
+      return { turn: isPlace(Math.round(turn)) ? Math.round(turn) : 0, text };
     }) : [];
     return {
       id, truth,
@@ -234,7 +236,7 @@ function notebookExtras(item, path, strict) {
     else if (item.origin !== 'author') invalid(`${path}.origin`, '"story" or "author"', strict);
   }
   if (own(item, 'addedAt')) {
-    if (Number.isSafeInteger(item.addedAt) && item.addedAt >= 0) extra.addedAt = item.addedAt;
+    if (isPlace(item.addedAt)) extra.addedAt = item.addedAt;
     else invalid(`${path}.addedAt`, 'a reply number', strict);
   }
   if (own(item, 'resolved') && item.resolved !== null) {
@@ -247,7 +249,7 @@ function notebookExtras(item, path, strict) {
         else invalid(`${path}.resolved.note`, 'text of at most 400 characters', strict);
       }
       if (own(resolved, 'at')) {
-        if (Number.isSafeInteger(resolved.at) && resolved.at >= 0) extra.resolved.at = resolved.at;
+        if (isPlace(resolved.at)) extra.resolved.at = resolved.at;
         else invalid(`${path}.resolved.at`, 'a reply number', strict);
       }
     }

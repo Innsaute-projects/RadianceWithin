@@ -61,3 +61,7 @@ export function branchValues(values, chat) {
     try { return settled(values, name, reader(), list(chat), told); } catch { return false; }
   }).map(([, , prefixes]) => names.filter(key => prefixes.some(prefix => key.startsWith(prefix))))];
 }
+// The systems switched off in the other chat, of those whose records came along: what replies say
+// about them until they are back on does not count here either (ui/system-switch.js).
+const PART_OF = { world: 'world', inventory: 'world', bonds: 'bonds', abilities: 'abilities', quests: 'questState', body: 'bodyState', family: 'familyTree', reputation: 'reputation', rivals: 'rivalState', relationships: 'npcRelations', notebook: 'notebook', seeds: 'seeds' };
+export const branchLeft = (values, names) => list(values?.['systems.left']).filter(id => names.includes(`${PART_OF[id]}.absorbed`));

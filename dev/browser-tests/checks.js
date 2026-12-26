@@ -76,13 +76,13 @@ async function artwork() {
   await mascot.decode();
   const hero = one('.preset-hero-art');
   const background = win().getComputedStyle(hero).backgroundImage;
-  expect(background.includes('radiance-background-clean.png'), 'Hero is missing approved image.');
+  expect(background.includes('radiance-background-clean.webp'), 'Hero is missing approved image.');
   const asset = new (win().Image)();
-  asset.src = new URL('assets/radiance-background-clean.png', win().location.href);
+  asset.src = new URL('assets/radiance-background-clean.webp', win().location.href);
   await asset.decode();
   const heroBox = hero.getBoundingClientRect(), titleBox = one('.preset-hero-heading').getBoundingClientRect();
   expect(heroBox.width > 0 && heroBox.height > 0 && heroBox.bottom <= titleBox.top + 2, 'Hero overlaps copy.');
-  expect(mascot.src.endsWith('radiance-sidebar-cat-doodle.png') && mascot.naturalWidth > 0, 'Wrong or unreadable mascot.');
+  expect(mascot.src.endsWith('radiance-sidebar-cat-doodle.webp') && mascot.naturalWidth > 0, 'Wrong or unreadable mascot.');
   return {background:[asset.naturalWidth, asset.naturalHeight], mascot:[mascot.naturalWidth, mascot.naturalHeight], artBottom:heroBox.bottom, copyTop:titleBox.top};
 }
 async function routes(width) {

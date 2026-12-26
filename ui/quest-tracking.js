@@ -14,6 +14,7 @@ import { isPlayerName } from './world-model.js';
 import { namedBlocks } from './story-names.js';
 import { plainRow } from './loose-lines.js';
 import { sinceLast, takeReplies } from './last-reply.js';
+import { remembered } from './remembered.js';
 
 export const QUESTS_KEY = /^q[0-9a-f]{16}$/;
 export const QUESTS_ABSORBED_MAX = 20000;
@@ -36,7 +37,7 @@ function unquote(value) {
   const inside = text.slice(1, -1).trim(), next = inside.search(QUOTE);
   return next <= 0 || /[\s(\[]/.test(inside[next - 1]) || '„「『《'.includes(inside[next]) ? inside : text;
 }
-const fold = value => plainWidth(value).replace(QUOTE, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’`]/g, "'").replace(/^(?:the|a|an)\s+/, '').replace(/[.!]+$/, '');
+const fold = remembered(value => plainWidth(value).replace(QUOTE, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/[’`]/g, "'").replace(/^(?:the|a|an)\s+/, '').replace(/[.!]+$/, ''));
 const STOP = new Set(['the', 'a', 'an', 'to', 'for', 'of', 'with', 'in', 'on', 'at', 'from', 'by', 'and', 'his', 'her', 'their', 'your', 'my', 'some', 'is', 'are']);
 const keyWords = value => [...new Set(fold(value).split(/[^\p{L}\p{N}']+/u).map(word => word.replace(/'s$|'+$/, '')).filter(word => word && !STOP.has(word)))];
 const overlap = (a, b) => { const shared = a.filter(word => b.includes(word)).length; return shared ? shared / (a.length + b.length - shared) : 0; };
