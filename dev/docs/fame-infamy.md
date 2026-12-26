@@ -57,15 +57,18 @@ Derive scores separately for the selected audience. Confirmed deeds have local p
 
 Recognition is a separate audience-local index from distinct confirmed public eventIds, using the same weights and maximum weight per event; it is not a percentage of the world population. Label levels 0 Unknown here, 1–14 Known to a few, 15–39 Known locally, 40–69 Well known, 70–100 Famous here. When confirmed recognition is zero but this audience has unverified or disputed reports (including uncertain bounty notices), show “Only unconfirmed reports” instead of “Unknown here”; the index remains zero. Debunked-only history does not create recognition. Explain the manual preview scoring briefly in the knowledge-rules help, without presenting it as a live tracker.
 
-## The infamy notice under a reply
+## The notices under a reply
 
-- `ui/infamy.js` compares the records before and after each reply (`infamyNow`, `infamyLines`) and gives one line per thing that got worse: `title`, `deeds`, `rumors`, `bounty`, `tie`. Only records with `attribution: 'identified'` count, and only `impact: 'negative'` ones; a bounty needs none. A title counts from Distrusted (15 points) up, and only when it rises. A deed that becomes disputed is no new rumor.
-- `projectFame` collects them as `view.turns`, `[{ key, lines }]`, by the reply's key. `'reputation.turns'` keeps the newest 40 when an own edit takes the replies into the records. The host shows a turn only while its reply is in the chat (`infamy()` in `native-reputation.js`).
+- `ui/infamy.js` compares the records before and after each reply (`namesNow`, `turnLines`) and gives one line per thing that changed: `title`, `deeds`, `rumors`, `bounty`, `tie`. A line with `good: true` belongs to the green pane (`ui/fame-notice.js`), one without it to the red pane (`ui/infamy-notice.js`). Both panes are written by `paneOf`.
+- Only records with `attribution: 'identified'` count. `impact: 'negative'` is red, `'positive'` green, `'mixed'` brings none, and `'neutral'` only a tie. A title counts from the third one up (Distrusted, Respected), and only when it rises. A deed that becomes disputed is no new rumor.
+- A bounty is green when `bounty.side` is `'enemies'`, otherwise red. The story says it with `Side:`; without that word the issuer's name decides (`sideOf` in `ui/reputation-tracking.js`), and an unknown issuer counts as the law.
+- `SAYINGS` holds every wording with what it needs: `here` or `away` (whether the story's place at that reply names a group that heard), `place` (the group is one of a place), `wide` or `narrow` (the public, or three groups and more), `girls` or `men`, `warm` or `known` (an admired or an ordinary tie). The wording is the next that fits after the last one of the same kind, and its number is kept on the line as `say`. New wordings go at the end of a list, so kept numbers stay right.
+- `admirersOf(pronouns, persona)` gives `'girls'`, `'men'` or `''`: the pronouns of the Settings page first, then the persona's own words, and never `'men'` for a persona under 18.
+- `projectFame` collects the lines as `view.turns`, `[{ key, lines }]`, by the reply's key. `'reputation.turns'` keeps the newest 40 when an own edit takes the replies into the records. The host shows a turn only while its reply is in the chat (`turns()` in `native-reputation.js`).
 - The reply that writes down what people already knew brings no notice, except for lines it ends with `New: yes`.
-- `here` on a line means that the story's place at that reply names the group. `wide` means the public, or three groups and more.
-- `ui/infamy-notice.js` draws the pane, `host-character-state.js` puts it below the rival notices and above the quests'. A hint is picked by the reply's key, so it stays the same.
-- `'reputation.infamyNotices'` (default true) is the switch. While it is off, the prompt does not ask for `Organization`, the view of a tie, or `New`.
-- `profile.organization` is optional, at most 80 characters.
+- `host-character-state.js` puts them below the rival notices and above the quests', red before green.
+- `'reputation.infamyNotices'` and `'reputation.fameNotices'` (both default true) are the switches. While both are off, the prompt does not ask for `Organization`, the view of a tie, `Side`, or `New`.
+- `profile.organization` (at most 80 characters) and `bounty.side` (`'lawful'` or `'enemies'`) are optional.
 
 ## Source modules and agreed API
 

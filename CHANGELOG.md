@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.12 (2026-12-26)
+
+- **A notice when people think better of you.** The counterpart of the infamy notice: a pane of polished green glass with a shield on its edge, sparkles at the sides and one streak of light that runs over it when it comes in. It has everything that reply did in one pane:
+  - a new title: "Due to your recent goodwill, the people of Arlam Village recognize you as Celebrated. Resume your actions, and people will look up to you even more." It starts at Respected, and Renowned has an ending of its own;
+  - good deeds that got around and pleasant rumors, such as "Good news about you spreads like wildfire.";
+  - public ties, such as being known as an associate of the Royal Knights. An ordinary tie is only named, an admired one has people exchange good words about you.
+- **A bounty is green or red by who posted it.** Criminals and enemies put it in the green pane, the law in the red one. It is still only hinted at. The story says which it is, for about 10 tokens per reply.
+- Smiles, admirers, children and an invitation for tea are said only where you are among the people of a place that knows you. Who admires you follows the pronouns on the Settings page, or your persona when none are set there. When neither tells, that line is left out.
+- **No line comes twice in a row**, also in the infamy notice, unless it is the only one that fits. Rumors that go around somewhere else now say among whom.
+- When one reply did both, the green pane stands under the red one. The Fame & Infamy page has a switch of its own for each: "Fame notices" and "Infamy notices".
+- Fixed: infamy notices under older replies vanished after you changed something on a page of the extension by hand.
+
+All tests passed on this version. It was also tried in SillyTavern with three real story replies. In the first your character gave stolen money back and saved children in front of a village: the pane named the title Respected and the good deeds. In the second a gang of bandits put a price on you and a flattering rumor went around: both stood in one green pane, only hinted at. In the third, after more rumors, the villagers offered smiles and waves. The last line opened the Fame & Infamy page, and the switch there took the green panes away and brought them back, while the red ones stayed. Public ties, admirers, a bounty of the law, word that spreads far away, swipes, deleted replies and the order of all notices were tested on a model of SillyTavern's page only.
+
+If you find a mistake, please open an issue and say what the reply contained and what the extension showed.
+
 ## 0.6.11 (2026-12-26)
 
 - **A notice when people think worse of you.** Under the reply in which it happened stands a pane of cracked glass in bright red, with a skull where it was hit and a bone at each side. It has everything that reply did in one pane:

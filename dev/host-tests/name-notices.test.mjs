@@ -1,4 +1,4 @@
-// The infamy notice under real replies: where it stands, when it goes, its switch and its line that opens a page.
+// The notices of Infamy and Fame under real replies: where they stand, when they go, their switches and the line that opens a page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeState } from '../extension/ui/workspace-state.js';
@@ -26,10 +26,10 @@ async function open(chat, values = {}) {
     bridge.close(); await settle();
   };
   await visit(state => Object.assign(state.values, { 'blockStack.order': ['world', 'inventory', 'quests', 'body', 'bonds', 'chatter'], ...values }));
-  const pane = page.infamyNotice;
-  const all = () => page.chat.children.map(row => row.getAttribute('mesid')).filter(index => pane(index));
+  const pane = index => page.nameNotice(index, 'infamy'), good = index => page.nameNotice(index, 'fame');
+  const all = (of = pane) => page.chat.children.map(row => row.getAttribute('mesid')).filter(index => of(index));
   const done = () => { assert.deepEqual(st.errors, []); st.host.dispose(); };
-  return { st, page, visit, pane, all, done, says: async text => { await st.userSays('Go on.'); await st.generate('normal', { text }); await settle(); } };
+  return { st, page, visit, pane, good, all, done, says: async text => { await st.userSays('Go on.'); await st.generate('normal', { text }); await settle(); } };
 }
 
 test('It stands below a rival and above a quest, once per reply, and only where people think worse of you', async () => {
@@ -75,5 +75,37 @@ test('What you change on the page takes nothing away from the replies before it'
   await says(tells(fame('Spread: Robbed the granary -> Royal Knights (a courier)')));
   assert.deepEqual(all(), ['3', '5']);
   assert.match(pane(5), /the Royal Knights see you as Distrusted/);
+  done();
+});
+
+test('The fame notice stands under the infamy one and above a quest, each once and with its own switch', async () => {
+  const both = tells(fame(THEFT, 'Deed: Saved the children | Among: Royal Knights | Seen as: admired | Weight: major | Source: Petra'), block('Quests_Update', ['Accepted: Wolf hunt | Type: Quest | From: Holt | Goal: Wolves slain 0/3']));
+  const { page, all, pane, good, visit, done } = await open(talk(tells(fame(GOOD)), both, PLAIN));
+  assert.deepEqual([all(), all(good)], [['3'], ['3']]);
+  const html = page.row(3).querySelector('.radiance-notices').innerHTML, places = ['radiance-infamy-notice', 'radiance-fame-notice', 'radiance-quest-notice'].map(name => html.indexOf(name));
+  assert.ok(places[0] >= 0 && places[0] < places[1] && places[1] < places[2], String(places));
+  assert.match(good(3), /^Due to your recent goodwill, the Royal Knights recognize you as Respected\. Resume your actions, and people will look up to you even more\. The good things you’ve done have caught up with the people\. Open the Fame\/Infamy tab in the extension to view more details\.$/);
+  const text = pane(3);
+  for (const [key, left] of [['reputation.fameNotices', [['3'], []]], ['reputation.infamyNotices', [[], ['3']]], ['reputation.enabled', [[], []]]]) {
+    await visit(state => { state.values[key] = false; });
+    assert.deepEqual([all(), all(good)], left, key);
+    await visit(state => { state.values[key] = true; });
+    assert.deepEqual([all(), all(good)], [['3'], ['3']], key);
+  }
+  assert.equal(pane(3), text);
+  done();
+});
+
+test('Who admires you comes from the persona, and the page keeps the same words when it saves', async () => {
+  const rumor = n => tells(fame(`Rumor: Tale ${['one', 'two', 'three'][n]} | Among: Arlam villagers | Seen as: admired | Source: a drunk`), block('World_State', ['Loc: Village square, Arlam Village']));
+  const { st, all, good, visit, says, done } = await open(talk(tells(fame(GOOD)), rumor(0), rumor(1)));
+  st.ctx.powerUserSettings = { persona_description: 'Name: Ari\nGender: Female\nAge: 24' };
+  await says(rumor(2));
+  assert.deepEqual(all(good), ['3', '5', '7']);
+  assert.match(good(7), /^Men offer you winks and adore you\. /);
+  await visit(state => { Object.assign(state.values, takenIn(state)); });
+  assert.match(good(7), /^Men offer you winks and adore you\. /);
+  await visit(state => { state.values['story.pronouns'] = 'he'; });
+  assert.match(good(7), /^Men offer you winks and adore you\. /);
   done();
 });

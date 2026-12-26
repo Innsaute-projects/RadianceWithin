@@ -280,6 +280,7 @@ function normalizeColorAssignments(value, strict) {
 function normalizeArray(value, key, strict, nativeMode) {
   if (key === 'storyReports.approvals') return normalizeStoryApprovals(value, {strict});
   if (key === 'questState.records') return normalizeQuests(value, { strict });
+  if (key === 'reputation.turns') return normalizeTurns(value, item => FAME_KEY.test(item));
   if (key === 'reputation.audiences') return normalizeReputationAudiences(value, { strict });
   if (key === 'world.currencies') return normalizeCurrencies(value, { strict });
   if (key === 'buildingLayout.locations') return normalizeBuildingLocations(value, { strict });
@@ -453,7 +454,6 @@ export function validateValues(values, { strict = true, nativeMode = false } = {
   clean['abilities.absorbed'] = clean['abilities.absorbed'].filter(key => ABILITIES_KEY.test(key));
   clean['abilities.tailKeys'] = clean['abilities.tailKeys'].filter(key => ABILITIES_KEY.test(key)).slice(-16);
   clean['reputation.absorbed'] = clean['reputation.absorbed'].filter(key => FAME_KEY.test(key));
-  clean['reputation.turns'] = normalizeTurns(clean['reputation.turns'], key => FAME_KEY.test(key));
   clean['reputation.tailKeys'] = clean['reputation.tailKeys'].filter(key => FAME_KEY.test(key)).slice(-16);
   if (!Number.isSafeInteger(clean['reputation.tailIndex']) || clean['reputation.tailIndex'] < -1) {
     invalid('reputation.tailIndex', 'a whole number of at least -1', strict);

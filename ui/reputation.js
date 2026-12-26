@@ -61,7 +61,7 @@ const certaintyBadge = record => `<span class="rp-certainty is-${esc(record.cert
 // ------------------------------------------------------- the story's part --
 const enabled = state => systemOn(state.values, 'reputation');
 const tracking = state => get(state, 'reputation.tracking', true) !== false;
-const infamyNotices = state => get(state, 'reputation.infamyNotices', true) !== false;
+const noticesOn = (state, side) => get(state, `reputation.${side}Notices`, true) !== false;
 const list = value => Array.isArray(value) ? value : [];
 const userName = state => { const name = state.host?.reputation?.user; return typeof name === 'string' ? name.trim() : ''; };
 const alias = state => subject(state) === '{user}' ? '' : subject(state);
@@ -75,7 +75,7 @@ export function fameView(state, replies = fameReplies(state)) {
   const people = [...list(get(state, 'world.cast', [])), ...list(get(state, 'bonds.people', []))].flatMap(person => person ? namesOf(person) : []).concat(rivalNames(state.values), list(state.host?.reputation?.people)).filter(name => typeof name === 'string');
   return projectFame({ audiences: get(state, 'reputation.audiences', []), records: get(state, 'reputation.records', []) }, replies, {
     absorbed: get(state, 'reputation.absorbed', []), tail: { index: get(state, 'reputation.tailIndex', -1), keys: get(state, 'reputation.tailKeys', []) },
-    playerNames: [userName(state), alias(state)], people, currencies: getCurrencies(state), filled: get(state, 'reputation.filled', null), turns: get(state, 'reputation.turns', []),
+    playerNames: [userName(state), alias(state)], people, currencies: getCurrencies(state), filled: get(state, 'reputation.filled', null), turns: get(state, 'reputation.turns', []), admirers: state.host?.reputation?.admirers || '',
     timeAt: index => times && typeof times === 'object' && typeof times[index] === 'string' ? times[index] : '',
     placeAt: index => typeof places?.[index] === 'string' ? places[index] : '' });
 }
@@ -114,8 +114,10 @@ function storyStatus(state, view) {
 function storyCard(state, view) {
   const told = tracking(state);
   const trackingRow = `<div class="setting-row"><div class="setting-copy"><span class="setting-label">Let the story spread word of you</span><p>Deeds that get around, rumors, news, bounties and public roles are added here, with who told it and who heard it. Word reaches another group only when someone in the story carries it there. How one person feels about you stays in Bonds.</p></div><button type="button" class="switch ${told ? 'on' : ''}" role="switch" aria-checked="${told}" aria-label="Let the story spread word of you" data-action="reputation:tracking"><span></span></button></div>`;
-  const notices = infamyNotices(state), noticeRow = `<div class="setting-row"><div class="setting-copy"><span class="setting-label">Infamy notices</span><p>A notice under a reply when people think worse of you for it: a new title, deeds and bad rumors that get around, a bounty, or a tie they condemn.</p></div><button type="button" class="switch ${notices ? 'on' : ''}" role="switch" aria-checked="${notices}" aria-label="Infamy notices" data-action="reputation:infamy-notices" ${told ? '' : 'disabled'}><span></span></button></div>`;
-  return card('Story tracking', '', trackingRow + noticeRow + storyStatus(state, view) + `<div class="s-card-actions">${button(`${icon('eye')} See what the AI receives`, 'prompt', '', 'btn secondary')}${told && view.started !== false ? button(`${icon('refresh')} Let the story fill in what is missing`, 'refill', '', 'btn') : ''}</div>`, 'rp-story-card');
+  const noticeRow = (side, label, copy) => `<div class="setting-row"><div class="setting-copy"><span class="setting-label">${label}</span><p>${copy}</p></div><button type="button" class="switch ${noticesOn(state, side) ? 'on' : ''}" role="switch" aria-checked="${noticesOn(state, side)}" aria-label="${label}" data-action="reputation:notices" data-side="${side}" ${told ? '' : 'disabled'}><span></span></button></div>`;
+  const noticeRows = noticeRow('fame', 'Fame notices', 'A green notice under a reply when people think better of you for it: a new title, good deeds and rumors that get around, a public tie, or a bounty that criminals or enemies put on you.')
+    + noticeRow('infamy', 'Infamy notices', 'A red notice under a reply when people think worse of you for it: a new title, deeds and bad rumors that get around, a tie they condemn, or a bounty of the law.');
+  return card('Story tracking', '', trackingRow + noticeRows + storyStatus(state, view) + `<div class="s-card-actions">${button(`${icon('eye')} See what the AI receives`, 'prompt', '', 'btn secondary')}${told && view.started !== false ? button(`${icon('refresh')} Let the story fill in what is missing`, 'refill', '', 'btn') : ''}</div>`, 'rp-story-card');
 }
 // Who wrote a record down, and everything that changed since, newest first.
 const origin = record => record.by === 'story' ? `From the story${Number.isSafeInteger(record.at) ? record.at < 0 ? ', in the chat before' : `, reply ${record.at}` : ''}` : 'Added by you';
@@ -331,10 +333,10 @@ export async function handleReputationAction(name, el, host) {
       if (missed.length) host.state.values['reputation.absorbed'] = [...new Set([...get(host.state, 'reputation.absorbed', []), ...missed])].slice(-FAME_ABSORBED_MAX);
       finish(host, on ? 'Only you change Fame & Infamy now.' : 'The story can spread word of you again.', false); return true;
     }
-    if (action === 'infamy-notices') {
-      const on = infamyNotices(host.state);
-      host.state.values['reputation.infamyNotices'] = !on;
-      finish(host, on ? 'Infamy notices are off.' : 'Infamy notices are on.', false); return true;
+    if (action === 'notices') {
+      const side = el.dataset.side === 'fame' ? 'fame' : 'infamy', on = noticesOn(host.state, side);
+      host.state.values[`reputation.${side}Notices`] = !on;
+      finish(host, `${side === 'fame' ? 'Fame' : 'Infamy'} notices are ${on ? 'off' : 'on'}.`, false); return true;
     }
     if (action === 'refill') {
       // Everything so far is taken in, so only the next reply's answer counts as the new fill.
@@ -342,7 +344,7 @@ export async function handleReputationAction(name, el, host) {
       finish(host, 'The next story reply adds what people already know about you and is missing here. Nothing is removed.', false); return true;
     }
     if (action === 'prompt') {
-      const v = host.state.values, text = famePrompt(fameView(host.state), { user: userName(host.state), tracking: tracking(host.state), bonds: bondsTracked(v), quests: questsTracked(v), abilities: systemOn(v, 'abilities') && v['abilities.tracking'] !== false, alias: alias(host.state), currencies: getCurrencies(host.state), notices: infamyNotices(host.state) });
+      const v = host.state.values, text = famePrompt(fameView(host.state), { user: userName(host.state), tracking: tracking(host.state), bonds: bondsTracked(v), quests: questsTracked(v), abilities: systemOn(v, 'abilities') && v['abilities.tracking'] !== false, alias: alias(host.state), currencies: getCurrencies(host.state), notices: noticesOn(host.state, 'fame') || noticesOn(host.state, 'infamy') });
       host.modal({ title: 'What the AI receives', size: 'wide', body: `${host.state.host ? '' : note('In a chat, each story reply receives this text. {{user}} becomes your persona’s name.')}${text ? `<pre class="s-notebook-prompt">${esc(text)}</pre>` : note('No group has heard of you yet, and the story may not add any, so replies receive nothing.')}`, footer: '<button class="btn btn-primary" data-action="close-modal">Close</button>' });
       return true;
     }
@@ -453,7 +455,7 @@ export async function handleReputationAction(name, el, host) {
       if (kind === 'bounty') {
         const rawAmount = read(form, 'amount'), amount = Number(rawAmount);
         if (!rawAmount || !Number.isFinite(amount)) throw new TypeError(`${nothing} Enter a valid bounty amount.`);
-        record.bounty = { amount, currency: read(form, 'currency'), issuer: read(form, 'issuer'), jurisdiction: read(form, 'jurisdiction'), terms: read(form, 'terms'), status: read(form, 'bountyStatus') };
+        record.bounty = { amount, currency: read(form, 'currency'), issuer: read(form, 'issuer'), jurisdiction: read(form, 'jurisdiction'), terms: read(form, 'terms'), status: read(form, 'bountyStatus'), ...(existing?.bounty?.side ? { side: existing.bounty.side } : {}) };
       }
       if (kind === 'profile') record.profile = { type: read(form, 'profileType'), name: read(form, 'profileName'), relation: read(form, 'relation'), organization: read(form, 'organization') };
       const candidate = split

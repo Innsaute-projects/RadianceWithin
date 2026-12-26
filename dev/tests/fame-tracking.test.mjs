@@ -303,3 +303,18 @@ test('A listed bounty or rumor is found without its group, and a sum in words, a
   const ransom = story(['Bounty: Wanted for arson | Among: City guard | Amount: a king’s ransom | Issuer: Dorn']);
   assert.match(famePrompt(ransom, { user: 'Subaru' }), /no sum named from Dorn\. Wanted for arson\. Reward: a king’s ransom/);
 });
+
+test('Each side has its own switch for the notices, and an edited bounty stays with who posted it', async () => {
+  const p = page(entries('Bounty: Dead or alive | Among: Arlam villagers | Amount: 5 gold | Issuer: Elsa | Side: enemies', 1)), html = () => renderReputation(p.state);
+  const isOn = side => new RegExp(`aria-checked="true" aria-label="${side} notices"`).test(html());
+  assert.deepEqual([isOn('Fame'), isOn('Infamy')], [true, true]);
+  await p.act('notices', { side: 'fame' });
+  assert.deepEqual([isOn('Fame'), isOn('Infamy'), p.state.values['reputation.fameNotices'], p.toasts.at(-1)], [false, true, false, 'Fame notices are off.']);
+  await p.act('notices', { side: 'infamy' }); await p.act('notices', { side: 'fame' });
+  assert.deepEqual([isOn('Fame'), isOn('Infamy'), p.toasts.at(-1)], [true, false, 'Fame notices are on.']);
+  const view = fameView(p.state), record = view.records[0], audience = view.audiences[0].id;
+  assert.equal(record.bounty.side, 'enemies');
+  await p.act('record-edit', { id: record.id, audienceId: audience });
+  await p.submit('record-save', { title: record.title, summary: 'Posted at the inn.', storyDate: '', attribution: 'identified', certainty: 'confirmed', significance: 'minor', sourceKind: 'official', sourceName: 'Elsa', sourceDetail: 'On the wall.', channel: 'word_of_mouth', scope: 'all', eventId: '', amount: '8', currency: 'gold', issuer: 'Elsa', jurisdiction: 'Arlam', terms: 'Alive', bountyStatus: 'active' }, [audience], { audienceId: audience });
+  assert.deepEqual([p.state.values['reputation.records'][0].bounty.amount, p.state.values['reputation.records'][0].bounty.side], [8, 'enemies']);
+});

@@ -10,7 +10,7 @@
 // so the same code runs in the workspace and in the host.
 import { BLOCK_PLACEMENT, locateHiddenBlocks, plainWidth, replyKey, takenIn } from './reply-blocks.js';
 import { REPUTATION_LIMITS, normalizeReputationAudiences, normalizeReputationRecords, reputationView } from './reputation-model.js';
-import { infamyLines, infamyNow, normalizeTurns } from './infamy.js';
+import { namesNow, normalizeTurns, turnLines } from './infamy.js';
 import { isNobody, plainRow, saysNoNews, spelledSum } from './loose-lines.js';
 import { isPlayerName, wealthEntries } from './world-model.js';
 import { namesOf, withAlso } from './story-names.js';
@@ -21,7 +21,7 @@ export const FAME_LIMITS = Object.freeze({ ops: 24, perLine: 6, prompt: 6000, pe
 export const fameDefaults = Object.freeze({
   'reputation.enabled': true, 'reputation.tracking': true, 'reputation.filled': true,
   // The notices under the replies, and what they said for replies that are taken into the records.
-  'reputation.infamyNotices': true, 'reputation.turns': Object.freeze([]),
+  'reputation.infamyNotices': true, 'reputation.fameNotices': true, 'reputation.turns': Object.freeze([]),
   'reputation.absorbed': Object.freeze([]), 'reputation.tailIndex': -1, 'reputation.tailKeys': Object.freeze([]),
 });
 
@@ -122,7 +122,7 @@ const LABELS = [
   ['amount', /^(?:amount|reward|price|sum)$/], ['issuer', /^(?:issuer|issued by|posted by|placed by)$/], ['jurisdiction', /^(?:jurisdiction|area|valid in|region|where)$/],
   ['terms', /^(?:terms|wanted for|conditions?|wants)$/], ['status', /^status$/], ['type', /^(?:type|kind)$/], ['relation', /^(?:relation|role|tie)$/],
   ['organization', /^(?:organi[sz]ation|organi[sz]ation(?:'s)? name|belongs to|affiliation)$/],
-  ['event', /^(?:event|same event as|part of)$/], ['fresh', /^(?:new|just (?:now|happened)|happened now)$/],
+  ['event', /^(?:event|same event as|part of)$/], ['fresh', /^(?:new|just (?:now|happened)|happened now)$/], ['side', /^sides?$/],
 ];
 const labelOf = raw => { const key = squash(raw).toLowerCase(); return LABELS.find(([, pattern]) => pattern.test(key))?.[0] || ''; };
 const VERBS = {
@@ -139,7 +139,7 @@ const REPORT = 'deed|feat|rumou?r|news|bounty|known as|spread|confirmed|disputed
 const LEAD = new RegExp(`^(?:(?:new|another|latest|also)\\s+)?(${REPORT})s?\\s*(?:\\(([^()|:]{1,60})\\)\\s*[:|]|[:|=→]|-+>|[-–—]\\s)\\s*(.*)$`, 'i'), OF_GROUP = new RegExp(`^([^:|]{1,80}?)\\s*\\|\\s*(${REPORT})s?\\s*[|:]\\s*(.*)$`, 'i'),
   GROUP_FIRST = new RegExp(`^((?:among|groups?|audience|heard by)\\s*:[^|]*)\\|\\s*((?:${REPORT})s?\\s*:.*)$`, 'i'), ALONE = new RegExp(`^(?:new\\s+)?(${REPORT})s?\\s*:?\\s*$`, 'i'), TABLE_HEAD = /^(?:type|kind|report|group)\s*\|[^:]*$/i;
 // Fields set apart by a comma, a slash or a full stop instead of a bar, and a second report on the same line.
-const FIELD_AHEAD = /(?:\s*[,;/]\s*|(?<=[.!?"”)])\s+)(?=(?:Among|Seen as|Weight|Source|About|Type|Amount|Issuer|Terms|Status|Why|Certainty|Doer)\s*:)/g;
+const FIELD_AHEAD = /(?:\s*[,;/]\s*|(?<=[.!?"”)])\s+)(?=(?:Among|Seen as|Weight|Source|About|Type|Amount|Issuer|Side|Terms|Status|Why|Certainty|Doer|Organi[sz]ation|New)\s*:)/g;
 const REPORT_AHEAD = /(?:(?:\s*\|\s*|;\s*)(?:\d{1,2}[.)]\s+)?|\s+\d{1,2}[.)]\s+|(?<=[.!?)])\s+)(?=(?:Deed|Rumou?r|News|Bounty|Known as|Confirmed|Disputed|Debunked|Closed|Changed)\s*:)|(?:\s*\|\s*|;\s*|(?<=[.!?)])\s+)(?:\d{1,2}[.)]\s+)?(?=Spread\s*:(?!\s*to\b)[^|]*(?:→|->|\bto\b))/g;
 function canon(row) {
   const text = row.replace(FIELD_AHEAD, ' | '), first = GROUP_FIRST.exec(text), own = first ? null : OF_GROUP.exec(text), lead = LEAD.exec(first ? first[2] : text);
@@ -339,9 +339,16 @@ function organizationOf({ title, fields }) {
   return clip(/\b(?:members?|associates?|agents?|servants?|followers?|acolytes?|allies|ally|soldiers?|knights?) (?:of|with|in) (.+)$/i.exec(title)?.[1] ?? '', REPUTATION_LIMITS.name);
 }
 
-// people: characters by name. timeAt: the story time at a message. turns: what earlier replies did
-// for the worse, as kept with the records; view.turns has those and the ones of the replies here.
-export function projectFame(stored, replies, { absorbed = [], tail = null, playerNames = [], people = [], currencies = [], filled = null, timeAt = null, placeAt = null, turns = [] } = {}) {
+// Who stands behind a bounty: as the story says, or by who posted it when that says enough.
+function sideOf({ side = '', issuer = '' }) {
+  if (/\b(?:enem\w*|crimin\w*|villains?|outlaws?|unlawful|illegal)\b/i.test(side)) return 'enemies';
+  if (side && !isNobody(side)) return 'lawful';
+  return /\b(?:bandits?|gangs?|cult(?:ists?)?|syndicate|thieves|smugglers?|assassins?|slavers?|pirates?|underworld|crime|cartel|mafia|demons?)\b/i.test(issuer) ? 'enemies' : '';
+}
+
+// people: characters by name. timeAt: the story time at a message. admirers: see admirersOf. turns: what
+// earlier replies did to your name, as kept with the records; view.turns has those and the ones of the replies here.
+export function projectFame(stored, replies, { absorbed = [], tail = null, playerNames = [], people = [], currencies = [], filled = null, timeAt = null, placeAt = null, admirers = '', turns = [] } = {}) {
   const audiences = normalizeReputationAudiences(stored?.audiences ?? []);
   const records = normalizeReputationRecords(stored?.records ?? [], audiences).map(record => ({ ...record, audienceIds: [...record.audienceIds], source: { ...record.source }, ...(record.bounty ? { bounty: { ...record.bounty } } : {}), ...(record.log ? { log: [...record.log] } : {}) }));
   const view = { audiences, records, events: [], lastUpdate: null, dropped: 0 };
@@ -448,7 +455,7 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
       // "A king's ransom" is no sum, but it is part of what is offered.
       if (!sum.amount && op.fields.amount) op.fields.terms = `${op.fields.terms || op.fields.about || op.title}. Reward: ${op.fields.amount}`;
       record.bounty = { amount: sum.amount, currency: sum.currency || currencies[0] || 'coins', issuer: clip(op.fields.issuer || source.name, REPUTATION_LIMITS.issuer), jurisdiction: clip(op.fields.jurisdiction || nameOf(audienceIds[0]), REPUTATION_LIMITS.jurisdiction),
-        terms: clip(op.fields.terms || op.fields.about || op.title, REPUTATION_LIMITS.terms), status: statusOf(op.fields.status || '') || 'active' };
+        terms: clip(op.fields.terms || op.fields.about || op.title, REPUTATION_LIMITS.terms), status: statusOf(op.fields.status || '') || 'active', ...(sideOf(op.fields) ? { side: sideOf(op.fields) } : {}) };
     }
     if (kind === 'profile') record.profile = { type: typeOf(`${op.fields.type || ''} ${op.fields.type ? '' : `${op.fields.relation || ''} ${op.title}`}`), name: clip(op.title, REPUTATION_LIMITS.name), relation: clip(op.fields.relation || op.fields.about || op.title, 240), ...(organizationOf(op) ? { organization: organizationOf(op) } : {}) };
     const checked = valid(record);
@@ -503,9 +510,9 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
     note(next, at, op.op === 'confirmed' ? 'Confirmed' : op.op === 'disputed' ? 'Disputed' : 'Debunked', op.reason);
     return replace(record, next);
   }
-  // What each reply did for the worse. The one that writes down what people already knew does so only where it says that a line is new.
+  // What each reply did to your name. The one that writes down what people already knew does so only where it says that a line is new.
   view.turns = normalizeTurns(turns);
-  let known = infamyNow(records), told = filled === true || (filled === null && (records.length > 0 || audiences.length > 0)), now = null;
+  let known = namesNow(records), told = filled === true || (filled === null && (records.length > 0 || audiences.length > 0)), now = null;
   const fresh = new Set();
   const isHere = audience => {
     if (PUBLIC.test(audience.name)) return true;
@@ -514,7 +521,7 @@ export function projectFame(stored, replies, { absorbed = [], tail = null, playe
   };
   function noteTurn() {
     if (!now) return;
-    const after = infamyNow(records), before = told ? known : infamyNow(records.filter(record => !fresh.has(record.id))), lines = infamyLines(before, after, audiences, isHere);
+    const after = namesNow(records), before = told ? known : namesNow(records.filter(record => !fresh.has(record.id))), lines = turnLines(before, after, audiences, { isHere, admirers, turns: view.turns });
     if (lines.length) view.turns = [...view.turns.filter(turn => turn.key !== now.key), { key: now.key, lines }];
     known = after; told = true; now = null;
   }
@@ -585,7 +592,7 @@ function groupBlock(view, audience, full) {
 // bonds, quests, abilities: which of those the chat tracks too, so each thing is reported where it belongs.
 // alias: the name the player is publicly known by, when it is not their own. notices: whether
 // the story is asked for what only the notices need: the organization of a public tie, how that tie is
-// seen, and what of the first writing down is new.
+// seen, which side posted a bounty, and what of the first writing down is new.
 export function famePrompt(view, { user = '', tracking = true, bonds = false, quests = false, abilities = false, alias = '', currencies = [], notices = false } = {}) {
   const who = squash(user) || '{{user}}', groups = view?.audiences ?? [];
   const known = groups.filter(audience => view.records.some(record => record.audienceIds.includes(audience.id)));
@@ -593,7 +600,7 @@ export function famePrompt(view, { user = '', tracking = true, bonds = false, qu
     `Deed: Short headline | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Weight: minor, notable or major | Source: who saw or told it | About: one sentence`,
     `Rumor: What is said | Among: every group that heard | Seen as: admired, condemned, divisive or neutral | Source: who told it | About: one sentence`,
     `Known as: role or tie | Type: occupation, family or connection${notices ? ' | Organization: its name, if any' : ''} | Among: every group that heard${notices ? ' | Seen as: admired, condemned, divisive or neutral' : ''} | About: one sentence`,
-    `Bounty: Short headline | Among: every group that heard | Amount: 100 ${currencies[0] || 'coins'} | Issuer: who posted it | Terms: what it asks for`,
+    `Bounty: Short headline | Among: every group that heard | Amount: 100 ${currencies[0] || 'coins'} | Issuer: who posted it${notices ? ' | Side: lawful, or criminals and enemies' : ''} | Terms: what it asks for`,
   ];
   const counts = `A group is a village, a household, a guild, an order, never one person${bonds ? ' (how one person feels belongs in Bonds)' : ''}. Name the lasting group, such as the villagers, not the crowd of the moment.`;
   const never = `A Bounty is a price on ${who}, never one on anybody else. Not for this: chores, small talk, everyday kindness, or anything nobody else saw or was told.`;

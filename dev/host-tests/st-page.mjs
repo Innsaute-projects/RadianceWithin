@@ -94,8 +94,8 @@ export function chatPage() {
     // The quest notices of a reply: "accepted: You’ve accepted …", in their order.
     // Who asks to be your rival under a reply, and what else its notices are, from the top.
     rivalNotices: index => [...(page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').matchAll(/<p><b>([^]*?)<\/b>([^<]*)<\/p>/g)].map(([, name, rest]) => `${unescape(name)}${rest}`),
-    // The infamy notice of a reply as text, with the line that opens the page; '' without one.
-    infamyNotice: index => unescape(((page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').match(/<div class="radiance-infamy-notice">([^]*?)<\/button>/)?.[1] ?? '').replace(/<(?:p|button|div)[^>]*>/g, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim(),
+    // The infamy or the fame notice of a reply as text, with the line that opens the page; '' without one.
+    nameNotice: (index, side) => unescape(((page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').split(`<div class="radiance-${side}-notice">`)[1]?.match(/^([^]*?)<\/button>/)?.[1] ?? '').replace(/<span[^>]*>[^<]*<\/span>/g, '').replace(/<(?:p|button|div)[^>]*>/g, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim(),
     questNotices: index => [...(page.row(index).querySelector('.radiance-notices')?.innerHTML ?? '').matchAll(/<p class="radiance-quest-notice is-(\w+)"[^]*?<\/p>/g)].map(([html, way]) => `${way}: ${unescape(html.replace(/<[^>]*>/g, '')).trim()}`),
     head: index => page.bar(index).querySelector('.radiance-cstate-head'),
     text: index => page.bar(index)?.querySelector('.radiance-cstate-body').textContent.replace(/\s+/g, ' ').trim() ?? '',
