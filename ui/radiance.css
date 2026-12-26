@@ -13,7 +13,8 @@ body:not([data-view='preset']):not([data-view='closed']) .ambient-shade{backgrou
 .navigation-shell{position:fixed;inset:0 auto 0 0;width:304px;z-index:40}
 .workspace-rail{position:absolute;inset:0 auto 0 0;width:68px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(170deg,#fbf8e80b,transparent 65%),#071727f2;border-right:1px solid #ffffff08}
 .rail-home,.rail-button{position:relative;width:46px;height:46px;flex-shrink:0;display:grid;place-items:center;border-radius:16px;color:#c3d1df;background:#d4e3f011;transition:background .18s,border-radius .18s,color .18s}
-.rail-home{background:linear-gradient(145deg,#fff4d9,#e9c37a);color:#493722;border-radius:14px;box-shadow:0 2px 20px #f2d08c12}.rail-home .icon{width:28px;height:28px}.rail-home:hover{background:#fff2cf}
+/* The colour of :hover lies under the gradient, as in .btn-primary: else the star flashes dark. */
+.rail-home{background:linear-gradient(145deg,#fff4d9,#e9c37a) #fff2cf;color:#493722;border-radius:14px;box-shadow:0 2px 20px #f2d08c12}.rail-home .icon{width:28px;height:28px}.rail-home:hover{background:#fff2cf}
 .rail-button .icon{width:22px;height:22px}.rail-button:hover,.rail-button.selected{background:linear-gradient(135deg,#f9f2dd30,#ead09a18);color:#fff1d1;border-radius:14px;box-shadow:inset 0 0 0 1px #f4d29122}
 .rail-button::before{content:'';position:absolute;left:-11px;width:4px;height:0;border-radius:0 4px 4px 0;background:#f8e6bd;transition:height .18s}.rail-button:hover::before{height:17px}.rail-button.selected::before{height:32px}
 .rail-divider{width:29px;height:2px;background:#eef2ef1b;border-radius:2px;margin:3px 0}.rail-spacer{flex:1}.rail-help-button{background:transparent}

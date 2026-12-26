@@ -1,4 +1,5 @@
 import {icon,esc} from './ui.js';
+import {draw} from './draw.js';
 import {SYSTEMS,systemOf,systemOff,systemOn,systemSwitch} from './systems.js';
 import {switchSystem,takeInStory} from './system-switch.js';
 import { withApprovedReports } from '../story-runtime-approvals.js';
@@ -310,7 +311,7 @@ function render(){
  // The story currencies stay on the Inventory page while it is off: quests and bounties use them too.
  const beside=tab.id==='inventory'?renderCurrencyCard(state):'';
  const body=(system?systemSwitch(state,tab.id,tab.id==='world'?renderDockRows():''):'')+(away&&system&&!['writing','bonds'].includes(tab.id)?renderNoChat(tab):on?page():systemOff(state,tab.id)+(tab.id==='world'?renderSeedsSection(state):beside));
- app.innerHTML=`<div class="app-shell">${renderSidebar()}<div class="main-shell" ${sidebarOpen?'inert':''}>${renderToolbar()}<main class="content-wrap" id="page-content" tabindex="-1">${renderPageHeader(tab)}${renderReleaseBanner()}${body}${away||!on?'':renderStoryReports(tab.id,state)}<footer class="content-footer"><span class="save-state ${dirty?'dirty':'saved'}">${icon(dirty?'clock':'check')}<span id="save-caption">${saveCaption()}</span></span><span>Built on Megumin Suite v11.5 · <a href="${UPSTREAM}" target="_blank" rel="noreferrer">Source & credits</a></span></footer></main></div></div>`;
+ draw(app,`<div class="app-shell">${renderSidebar()}<div class="main-shell" ${sidebarOpen?'inert':''}>${renderToolbar()}<main class="content-wrap" id="page-content" tabindex="-1">${renderPageHeader(tab)}${renderReleaseBanner()}${body}${away||!on?'':renderStoryReports(tab.id,state)}<footer class="content-footer"><span class="save-state ${dirty?'dirty':'saved'}">${icon(dirty?'clock':'check')}<span id="save-caption">${saveCaption()}</span></span><span>Built on Megumin Suite v11.5 · <a href="${UPSTREAM}" target="_blank" rel="noreferrer">Source & credits</a></span></footer></main></div></div>`);
  document.title=`${tab.title} · Radiance Within`;
  const nav=document.querySelector('.nav-scroll');if(nav)nav.scrollTop=navScroll;
  for(const draft of drafts){const el=app.querySelector(`[data-keep-draft][name="${draft.name}"]`);if(el&&el.defaultValue===draft.was)el.value=draft.value;}
@@ -374,9 +375,11 @@ function changed() {
 }
 function toast(message,{error=false}={}){
  if(!error&&!storageAvailable&&unsavedAt){const fresh=unsavedAt>0&&performance.now()-unsavedAt<100,said=unsavedAt===-1;unsavedAt=0;if(said)return;if(fresh){message=`Changed here, but not saved. ${saveProblem}`;error=true;}}
- const node=document.createElement('div');node.className=error?'toast is-error':'toast';node.setAttribute('role',error?'alert':'status');node.innerHTML=`${icon(error?'alert':'check')}<p>${esc(message)}</p>`;document.getElementById('toasts').appendChild(node);raiseToasts();setTimeout(()=>{node.classList.add('hide');setTimeout(()=>node.remove(),250);},4800);}
+ const node=document.createElement('div');node.className=error?'toast is-error':'toast';node.setAttribute('role',error?'alert':'status');node.innerHTML=`${icon(error?'alert':'check')}<p>${esc(message)}</p>`;const box=document.getElementById('toasts');box.appendChild(node);if(dialog.open||!toastsShown(box))raiseToasts();setTimeout(()=>{node.classList.add('hide');setTimeout(()=>node.remove(),250);},4800);}
 // An open dialog covers the whole page and the messages with it, so they are lifted above it:
 // whatever is shown last in the browser’s top layer stands on top.
+// Lifting takes them down and up again, which draws them all anew, so it is not done without need.
+function toastsShown(box){return !!box.showPopover&&box.matches(':popover-open');}
 function raiseToasts(){const box=document.getElementById('toasts');if(!box?.children?.length||!box.showPopover)return;box.hidePopover();box.showPopover();}
 const UNSAVED_BASELINE='\u0000unsaved';
 function modal({title,body,footer='',size='',dirty=false,baseline=null}){tokenPopover.reset();const focused=captureControlFocus(dialog);const same=dialog.open&&dialog.querySelector('#modal-title')?.textContent===title,scroll=same?dialog.scrollTop:0;dialog.className=size==='wide'?'wide':'';if(!dialog.open)lastFocus=document.activeElement;dialog.innerHTML=`<header class="modal-header"><h2 id="modal-title">${esc(title)}</h2><button class="icon-btn" data-action="close-modal" aria-label="Close dialog">${icon('close')}</button></header><div class="modal-body">${body}</div>${footer?`<footer class="modal-footer">${footer}</footer>`:''}`;if(!dialog.open){dialog.showModal();raiseToasts();}dialog.scrollTop=scroll;guardReturn=null;if(!same)guardFocus=null;dialog.setAttribute('aria-labelledby','modal-title');guardBaseline=dialog.querySelector('[data-guard-changes]')?(typeof baseline==='string'?baseline:dirty?UNSAVED_BASELINE:same&&guardBaseline!==null?guardBaseline:guardSnapshot()):null;if(!restoreControlFocus(dialog,focused))dialog.querySelector('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]')?.focus({preventScroll:true});}
