@@ -45,6 +45,13 @@
 .b-tracker-row .b-tracker-about:not(.is-needed):not(:hover):not(:focus):not([aria-invalid]){background:transparent;border-color:transparent}
 .b-tracker-row:not(:has(option[value="meter"]:checked)) [name="tracker-max"]{visibility:hidden}
 .b-tracker-row [aria-invalid="true"]{border-color:var(--amber)}
+/* On a phone the fixed columns leave no room for the words: what a tracker measures, and its name in the editor, get a line of their own. */
+@media(max-width:600px){
+  .b-tracker{grid-template-columns:minmax(0,1fr) auto}
+  .b-tracker>span{grid-column:1/-1}
+  .b-tracker-labels,.b-tracker-row{grid-template-columns:minmax(0,1fr) 84px 32px}
+  .b-tracker-labels>:first-child,.b-tracker-row>:first-child{grid-column:1/-1}
+}
 /* Standing (standing.js), on the page and in the bar under a reply: the title stands still over the
    middle, red to the left and blue to the right, with a cut where each title begins. Only the dot
    moves; from the middle to it the track is bright, the rest is dimmed. */

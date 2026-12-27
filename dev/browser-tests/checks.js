@@ -419,6 +419,17 @@ async function run() {
     return {first:first.value, second:second.value, members, groups};
   });
   await routes(390);
+  await check('Bonds trackers have room for their words on a phone', async () => {
+    await nav('extension','bonds');
+    const share = el => el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width;
+    const meanings = all('.b-tracker > span').map(share);
+    expect(meanings.length && meanings.every(part => part > .8), 'What a tracker measures is squeezed: ' + meanings.join(', '));
+    await click('[data-action="bonds:trackers"]');
+    const names = all('dialog .b-tracker-row [name="tracker-label"]').map(share);
+    expect(names.length && names.every(part => part > .8), 'The name in the editor is squeezed: ' + names.join(', '));
+    await click('dialog [data-action="close-modal"]');
+    return {meanings:meanings.length, names:names.length};
+  });
   await check('Narrow approved artwork stacks above heading', async () => {
     await nav('preset','preset');
     return artwork();
