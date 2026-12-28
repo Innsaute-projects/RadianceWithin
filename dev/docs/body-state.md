@@ -105,6 +105,14 @@ Verification for the current revision is recorded in [validation.md](validation.
 
 `switchBodyTracking(state, on)` in `ui/body-state.js`: switching "Let the story keep track" off first takes everything reported so far into the stored records, so the page, the pop-up and the AI keep the wounds. Reports that come while it is paused count for nothing when it is switched on again. The injury history stays visible.
 
+## Blood, Stamina and Mana (2026-12-28)
+
+- `ui/blood-loss.js` holds the scale, as shares of the most there is: `BLOOD_AT_ONCE` for a wound that lands and `BLOOD_A_MINUTE` while it stays open. `lossScale(trackers)` puts it into words for the story AI, about 120 tokens, only for the resources on record.
+- What a reply writes about the blood stands. When it writes nothing, `applyBodyReply` takes off what the open wounds cost (`bloodLost`) and says so in the note, "Estimated, bleeding: Abdomen". A wound is open while it has the condition bleeding and is not bandaged, treated or healing. An organ and the part around it count as one wound.
+- `native-body.js` gives each update the story minutes since the reply before (`minutes`, from the time of day in the reply; one without a time, ten at most). A reply without an update gets an entry of its own while a wound told in the chat is open (`onlyTime`), so taking in, swiping and deleting work as for every other update.
+- Five replies without a word of the wound or the blood end it (`QUIET_MAX`). By itself the blood stops at 30% (`BLOOD_FLOOR`): whether somebody dies is for the story to say.
+- Blood that runs low brings a notice only when it is as grave as the wounds already told of.
+
 ## Notes of a wound (2026-12-28)
 
 - A line with one field after its level, such as `Abdomen | critical | deep stab wound bleeding between your fingers`, gives the condition and, when the phrase has more than three words, the note as well (`partSaid`).

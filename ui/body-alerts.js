@@ -5,6 +5,7 @@
 // Pure: no DOM, no host. native-body.js reads the replies and calls it.
 import { BODY_ORGANS, BODY_REGIONS, INJURY_LEVELS } from './body-state-model.js';
 import { applyBodyReply, bodyCopy, countedReplies, storedBody } from './body-tracking.js';
+import { bloodTracker } from './blood-loss.js';
 
 // After how many replies an untreated wound is brought up again, by stage. The first stage is said once.
 export const REMIND_AFTER = Object.freeze({ 2: 5, 3: 2 });
@@ -31,7 +32,7 @@ export function woundStage({ kind, id, severity, conditions = [], note = '' }) {
 }
 // Looked after, and it does not bleed any more.
 const tended = conditions => !conditions.includes('bleeding') && CARE.some(id => conditions.includes(id));
-const bloodOf = view => { const blood = view.trackers.find(item => item.id === 'blood') ?? view.trackers.find(item => /^blood$/i.test(item.label?.trim() ?? '')); return blood?.max > 0 ? blood.value / blood.max : 1; };
+const bloodOf = view => { const blood = bloodTracker(view); return blood?.max > 0 ? blood.value / blood.max : 1; };
 const bloodStage = share => BLOOD_BELOW.find(([below]) => share < below)?.[1] ?? 0;
 // Worse than it was: a graver level, or something new wrong with it. Tags of care that a reply leaves out make no wound worse.
 const worse = (now, was) => (RANK[now.severity] ?? 0) > (RANK[was?.severity] ?? 0) || HARM.some(id => now.conditions.includes(id) && !was?.conditions.includes(id));
@@ -94,12 +95,14 @@ export function bodyAlerts(stored, replies, { absorbed = [], tail = null, writte
     for (const { reply, counts } of news ?? []) { if (view !== now) applyBodyReply(view, reply); if (counts === true) applyBodyReply(now, reply); }
     if (!news && !told.size) continue;
     const parts = partsOf(view), share = bloodOf(view), lost = bloodStage(share), open = parts.map(part => ({ ...part, stage: woundStage(part) })).filter(part => part.stage > 0);
-    const fresh = news ? open.filter(part => worse(part, before.parts.get(key(part)))) : [], bled = !!news && lost > bloodStage(before.blood) && share < before.blood;
+    const fresh = news ? open.filter(part => worse(part, before.parts.get(key(part)))) : [];
     for (const part of fresh) told.add(key(part));
     for (const id of told) if (!open.some(part => key(part) === id)) told.delete(id);
     // What a reply told of and nobody has looked after yet; a critical wound that is being treated needs no reminding.
     const left = open.filter(part => told.has(key(part)) && !tended(part.conditions)), bleeding = left.some(part => part.conditions.includes('bleeding'));
     const wounds = [...new Set([...fresh, ...left])].map(part => ({ ...part, blood: lost > 0 })).sort((a, b) => b.stage - a.stage || fresh.some(part => key(part) === key(b)) - fresh.some(part => key(part) === key(a)) || RANK[b.severity] - RANK[a.severity] || VITAL.has(b.id) - VITAL.has(a.id));
+    // Blood that runs low is news once it is as grave as the wounds already told of.
+    const bled = !!news && lost > bloodStage(before.blood) && share < before.blood && lost >= (wounds[0]?.stage ?? 0);
     const stage = Math.max(wounds[0]?.stage ?? 0, bled || bleeding ? lost : 0), due = !!last && count - last >= (REMIND_AFTER[stage] ?? Infinity);
     if (!stage || !(fresh.length || bled || due)) continue;
     // Where the loss of blood is graver than any wound, it is what the notice speaks of.

@@ -28,7 +28,7 @@ let memo = { key: '', view: null };
 function bodyView(state, replies = bodyReplies(state)) {
   const v = sinceLast(state.values || {}, 'bodyState', told(state, replies));
   if (!replies.length && v === state.values) return null;
-  const key = JSON.stringify([v['bodyState.regions'], v['bodyState.organs'], v['bodyState.trackers'], v['bodyState.armor'], v['bodyState.absorbed'], v['bodyState.tailIndex'], v['bodyState.tailKeys'], replies.map(reply => reply.key)]);
+  const key = JSON.stringify([v['bodyState.regions'], v['bodyState.organs'], v['bodyState.trackers'], v['bodyState.armor'], v['bodyState.absorbed'], v['bodyState.tailIndex'], v['bodyState.tailKeys'], replies.map(reply => [reply.key, reply.minutes])]);
   if (memo.key !== key) memo = { key, view: projectBody(storedBody(v), replies, { absorbed: v['bodyState.absorbed'], tail: { index: v['bodyState.tailIndex'], keys: v['bodyState.tailKeys'] } }) };
   return memo.view;
 }

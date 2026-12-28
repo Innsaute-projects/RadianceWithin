@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.21 (2026-12-28)
+
+Blood, Stamina and Mana now follow what happens to you.
+
+- **The story AI gets a scale.** Until now it was asked for the new amounts and never told what a wound costs, so a knife in the belly took 140 mL. Now, out of 5000 mL:
+
+  | Wound | At once | Each story minute left open |
+  |---|---|---|
+  | Light | 20 mL | 0 mL |
+  | Injured | 100 mL | 10 mL |
+  | Severe | 400 mL | 40 mL |
+  | Critical | 800 mL | 100 mL |
+
+  With another maximum, the same shares of it are counted. Stamina has a scale for a short and a hard effort, and Stamina and Mana are written whenever effort, a spell or rest changes them. When a death is undone, the resources go back too. It costs about 120 tokens a reply, less without some of the three trackers.
+- **Forgotten blood is taken off anyway.** When a reply says nothing about the blood while a wound bleeds, the extension takes it off by the same scale. The note under the trackers then says "Estimated". What a reply does say about the blood always stands.
+  - A wound that is bandaged, treated or healing costs nothing. A wound no reply speaks of for five replies counts as closed.
+  - One reply counts ten minutes at most, and the estimate alone never goes below 30% of your blood.
+  - It counts in replies you already have too, so the blood in a running story can be lower than before.
+- **Body State notices:** blood that runs low brings a notice of its own only when it is as grave as the wounds you were already told of.
+
+Checked with 1,273 automated tests, eight of them new, and with six fresh replies in a running SillyTavern with one AI model: waiting while a wound bleeds, a new wound, a healer, a night's rest, a death undone and a spell. The model wrote the blood itself every time a wound was open, so the extension's own estimate is checked by the automated tests and by replaying the wounds of an older chat.
+
 ## 0.6.20 (2026-12-28)
 
 A new look for the Body State notices, made by [Innsaute-glitch](https://github.com/Innsaute-glitch) ([pull request 7](https://github.com/stalinjozef346-cmyk/RadianceWithin/pull/7)), thank you.

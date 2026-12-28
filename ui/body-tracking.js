@@ -7,6 +7,7 @@
 import { BODY_REGIONS, BODY_ORGANS, BODY_CONDITIONS, INJURY_LEVELS, UNASSESSED, chatTrackers, normalizeBodyValue, unassessedBodyRecords } from './body-state-model.js';
 import { locateHiddenBlocks, replyKey, takenIn, BLOCK_PLACEMENT } from './reply-blocks.js';
 import { plainRow, saysNoNews } from './loose-lines.js';
+import { BLOOD_FLOOR, bloodLost, bloodTracker, lossScale, partsNow } from './blood-loss.js';
 
 export const BODY_ABSORBED_MAX = 20000;
 const LIMITS = Object.freeze({ ops: 48, note: 200, resource: 160 });
@@ -299,10 +300,11 @@ export const bodyCopy = base => ({
   trackers: (base.trackers || []).map(item => ({ ...item })), armor: (base.armor || []).map(item => ({ ...item })),
   lastUpdate: null, dropped: 0, events: [],
 });
-// What one reply does to a body (view); false when nothing in it counts.
+// What one reply does to a body (view); false when nothing in it counts. reply.minutes: the story time
+// since the reply before it. Blood the reply says nothing of is taken off for the wounds that bleed.
 export function applyBodyReply(view, reply) {
-  const at = reply.index + 1;
-  let changed = false;
+  const at = reply.index + 1, blood = bloodTracker(view), before = blood && partsNow(view);
+  let changed = false, bloodSaid = reply.bloodSaid === true;
   for (const op of reply.ops) {
     if (op?.op === 'part') {
       const record = view[op.kind]?.find(item => item.id === op.id);
@@ -317,6 +319,7 @@ export function applyBodyReply(view, reply) {
     } else if (op?.op === 'resource') {
       const bare = op.label.replace(/\s*[(（][^()（）]*[)）]\s*$/, ''), tracker = view.trackers.find(item => sameName(item.label, op.label)) ?? (bare && bare !== op.label ? view.trackers.find(item => sameName(item.label, bare)) : null);
       if (!tracker) { view.events.push({ kind: 'unknown-resource', at, name: op.label }); continue; }
+      if (tracker === blood) bloodSaid = true;
       if (op.max && op.max > 0) tracker.max = Math.min(1e9, op.max);
       // A share of the most there is, or a change to what was there.
       const amount = op.percent ? op.value * tracker.max / 100 : op.value, now = op.change ? tracker.value + amount : amount;
@@ -335,12 +338,20 @@ export function applyBodyReply(view, reply) {
       changed = true;
     }
   }
-  return changed;
+  if (!blood || bloodSaid) return changed;
+  const lost = bloodLost(before, partsNow(view), reply.minutes, blood.max), left = Math.min(blood.value, Math.max(blood.max * BLOOD_FLOOR, blood.value - lost.amount));
+  if (left === blood.value) return changed;
+  blood.value = Math.round(left * 100) / 100;
+  blood.note = `Estimated, bleeding: ${lost.from.map(id => LABEL[id]).join(', ')}`;
+  return true;
 }
 // The replies that can be read, oldest first, each with whether it counts now: true, or 'taken' for
 // one the author's record already holds, or false for a new version of the last of those.
 export function countedReplies(replies, { absorbed = [], tail = null } = {}) {
   const list = Array.isArray(replies) ? replies : [], skip = takenIn(absorbed, list), replacedAt = replacedTail(list, tail);
+  // Time that passed before the author's last change is in the record already.
+  const last = Math.max(-1, ...list.filter(reply => skip.has(reply?.key)).map(reply => reply.index));
+  for (const reply of list) if (reply?.onlyTime && reply.index < last) skip.add(reply.key);
   return list.filter(reply => reply && Array.isArray(reply.ops) && Number.isSafeInteger(reply.index) && reply.index >= 0).map(reply => ({ reply, counts: skip.has(reply.key) ? 'taken' : reply.index !== replacedAt }));
 }
 export function projectBody(stored, replies, { absorbed = [], tail = null } = {}) {
@@ -443,7 +454,7 @@ export function bodyPrompt(view, { user = '', tracking = true } = {}) {
     '-->',
     'Parts: Head, Thorax, Abdomen, Right arm, Left arm, Right leg, Left leg, and the organs Brain, Right eye, Left eye, Right lung, Left lung, Heart, Liver, Stomach, Intestines, Right kidney, Left kidney. A hand, wrist or shoulder is its arm; a foot, knee or ankle is its leg; the face and neck are the Head; the chest, ribs and back are the Thorax.',
     'Levels: healthy, light, injured, severe, critical, lost. Conditions, any of: bleeding, fracture, infection, poisoned, burn, bandaged, treated, healing, or none.',
-    ...(trackers.length ? ['Resource lines are for the resources listed above. A new one only when the story gives it: Resource+: Name value/max.'] : []),
+    ...(trackers.length ? ['Resource lines are for the resources listed above. A new one only when the story gives it: Resource+: Name value/max.', ...lossScale(trackers)] : []),
     `Only ${who}'s own body, and only what the story shows. Pain alone, a scare or a near miss changes nothing. A part that has fully recovered is written as healthy. Write no Body_Update when nothing changed; most replies have none. An OOC reply has none.`,
   );
   return lines.join('\n');
