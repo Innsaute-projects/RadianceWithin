@@ -105,6 +105,11 @@ Verification for the current revision is recorded in [validation.md](validation.
 
 `switchBodyTracking(state, on)` in `ui/body-state.js`: switching "Let the story keep track" off first takes everything reported so far into the stored records, so the page, the pop-up and the AI keep the wounds. Reports that come while it is paused count for nothing when it is switched on again. The injury history stays visible.
 
+## Notes of a wound (2026-12-28)
+
+- A line with one field after its level, such as `Abdomen | critical | deep stab wound bleeding between your fingers`, gives the condition and, when the phrase has more than three words, the note as well (`partSaid`).
+- A part that was healthy, or becomes healthy, starts without its old note (`applyBodyReply`).
+
 ## The notices under a reply (2026-12-27)
 
 - `ui/body-alerts.js` finds them, `ui/body-notice.js` writes the notice, `host-character-state.js` puts it right below the rival notices and above every other one. One for a reply, for the gravest open wound. The story AI is asked for nothing more, apart from the word poison in the list of conditions.
