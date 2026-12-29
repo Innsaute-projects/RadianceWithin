@@ -62,7 +62,7 @@ test('Without a Blood tracker nothing is estimated, and any most amount is count
   const values = trackers => ({ 'bodyState.trackers': trackers, 'bodyState.trackersSet': true });
   assert.deepEqual(bodyProjection(values([]), createBodyReader()([reply('09:00', STAB)])).trackers, []);
   assert.equal(bodyProjection(values([{ id: 'own', label: 'Blood', value: 100, max: 100, unit: '%', color: '#E5736F' }]), createBodyReader()([reply('09:00', STAB), reply('09:01')])).trackers[0].value, 82);
-  assert.deepEqual(bloodLost(new Map(), new Map([['right_eye', { severity: 'severe', conditions: ['bleeding'] }]]), 0, 5000), { amount: 5000 * BLOOD_AT_ONCE.severe, from: ['right_eye'] });
+  assert.deepEqual(bloodLost(new Map(), new Map([['right_eye', { severity: 'severe', conditions: ['bleeding'] }]]), 0, 5000), { amount: 5000 * BLOOD_AT_ONCE.injured, from: ['right_eye'] }, 'an eye holds little blood');
 });
 test('The story AI is told the scale for the resources there are', () => {
   const view = storedBody({}), said = bodyPrompt(view, { user: 'Kei' });
@@ -75,9 +75,9 @@ test('The story AI is told the scale for the resources there are', () => {
 test('Blood that runs low by itself brings its notice', () => {
   const chat = [reply('09:00', 'Left arm: severe | bleeding | a long cut'), ...[10, 20, 30, 40].map(minute => reply(`09:${minute}`, 'Left arm: severe | bleeding | still open'))], replies = createBodyReader()(chat);
   assert.equal(blood(chat), 3000);
-  const notices = bodyAlerts(storedBody({}), replies, { written: chat.map((_, index) => index) });
+  const notices = bodyAlerts(storedBody({}), replies);
   // 4600, 4200, 3800, 3400, 3000: under 85% it is less grave than the wound, under 70% it is as grave.
-  assert.deepEqual([...notices].map(([at, { stage, again }]) => [at, stage, again]), [[1, 2, false], [4, 2, false]]);
-  const deadly = [reply('09:00', STAB), ...[10, 20].map(minute => reply(`09:${minute}`))], told = bodyAlerts(storedBody({}), createBodyReader()(deadly), { written: [0, 1, 2] });
-  assert.deepEqual([...told].map(([at, { stage, again }]) => [at, stage, again]), [[1, 3, false], [3, 3, false]]);
+  assert.deepEqual([...notices].map(([at, { stage }]) => [at, stage]), [[1, 2], [4, 2]]);
+  const deadly = [reply('09:00', STAB), ...[10, 20].map(minute => reply(`09:${minute}`))], told = bodyAlerts(storedBody({}), createBodyReader()(deadly));
+  assert.deepEqual([...told].map(([at, { stage }]) => [at, stage]), [[1, 3], [3, 3]]);
 });

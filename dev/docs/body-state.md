@@ -120,14 +120,15 @@ Verification for the current revision is recorded in [validation.md](validation.
 
 ## The notices under a reply (2026-12-27)
 
-- `ui/body-alerts.js` finds them, `ui/body-notice.js` writes the notice, `host-character-state.js` puts it right below the rival notices and above every other one. One for a reply, for the gravest open wound. The story AI is asked for nothing more, apart from the word poison in the list of conditions.
+- `ui/body-alerts.js` finds them, `ui/body-notice.js` writes the notice, `host-character-state.js` puts it right below the rival notices and above every other one. One for a reply, for the gravest of what is new in it. The story AI is asked for nothing more, apart from the word poison in the list of conditions.
 - `woundStage(id, record)` sorts a wound:
   - Stage 1: an Injured region, light trouble in an organ, a part that is lost or a wounded eye without bleeding, infection or poison, blood below 85%.
-  - Stage 2: a Severe region or organ, an Injured organ, a fracture, an infection, poison, bleeding inside, a lost part that is infected or poisoned, blood below 70%.
+  - Stage 2: a Severe region or organ, an Injured organ, a fracture (a finger, a toe or a nose is stage 1), an eye that bleeds, is infected or poisoned, an infection, poison, bleeding inside, a lost part that is infected or poisoned, blood below 70%.
   - Stage 3: anything Critical, a part that is lost and still bleeds, a vital organ that is lost, blood below 60%.
   - A Lightly injured region stays silent, and so does a wound that is treated and no longer bleeds, unless it is Critical, and one whose note says that it has healed or scarred over.
-- A part that was lost before and is called lost again after another level is no news (`gone`), until it was healthy in between.
-- A notice comes when a wound is new or gets worse. While nobody treats it, stage 2 returns after 5 replies and stage 3 after 2 (`REMIND_AFTER`). Blood loss is only told of again while something bleeds.
+- A part that was lost before and is called lost again after another level is no news (`had`), until it was healthy in between.
+- A notice comes only when a wound is new, gets graver, or has a condition it did not have. There are no reminders. `had` keeps what is known to be wrong with a part, so a reply that leaves a condition out and names it again later brings nothing. It is forgotten when a reply says that it is over; bleeding also once somebody has seen to it, so a wound that opens again is news.
+- A notice speaks of the worst of what is new in its reply, not of the worst wound there is. Blood loss is told once for each stage until the blood is well again (`low`), and only when it is as grave as the wounds nobody has seen to.
 - `BODY_SAYINGS` holds every line with what it needs (a limb, an organ, a break, poison, …). The line fits the wound and is never the same twice in a row. New lines go at the end of a list.
 - `native-body.js` projects them (`bodyNotices(values)`) from the same reports as the page, so a swipe, an edit or a deleted reply changes or removes its notice.
 - `'bodyState.notices'` (default true) is the switch, next to "Let the story update your body". With Body State off, paused or out of the block stack there are none.

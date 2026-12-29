@@ -18,6 +18,8 @@ const TENDED = ['bandaged', 'treated', 'healing'];
 const AREA = { brain: 'head', right_eye: 'head', left_eye: 'head', heart: 'thorax', right_lung: 'thorax', left_lung: 'thorax' };
 export const bloodTracker = view => view?.trackers?.find(item => item.id === 'blood') ?? view?.trackers?.find(item => /^blood$/i.test(item.label?.trim() ?? ''));
 export const bleedsOpen = record => record?.conditions?.includes('bleeding') === true && !record.conditions.some(id => TENDED.includes(id)) && Object.hasOwn(BLOOD_AT_ONCE, record.severity);
+// An eye bleeds like a wound of the flesh around it, however badly it is hurt.
+const rateOf = (id, severity) => /_eye$/.test(id) && severity !== 'light' ? 'injured' : severity;
 const amount = (max, share) => Math.round(max * share * 100) / 100;
 
 // Every part as it stands, to compare with what a reply makes of it.
@@ -29,7 +31,8 @@ export function bloodLost(before, after, minutes, max) {
   for (const [id, now] of after) {
     if (!bleedsOpen(now)) continue;
     const was = before.get(id), hurt = Object.hasOwn(BLOOD_AT_ONCE, was?.severity), open = bleedsOpen(was), seen = hurt && (open || was.conditions.some(item => TENDED.includes(item)));
-    const lands = Math.max(0, BLOOD_AT_ONCE[now.severity] - (seen ? BLOOD_AT_ONCE[was.severity] : 0)), runs = open ? Math.min(BLOOD_A_MINUTE[was.severity], BLOOD_A_MINUTE[now.severity]) : 0;
+    const level = rateOf(id, now.severity), last = hurt ? rateOf(id, was.severity) : null;
+    const lands = Math.max(0, BLOOD_AT_ONCE[level] - (seen ? BLOOD_AT_ONCE[last] : 0)), runs = open ? Math.min(BLOOD_A_MINUTE[last], BLOOD_A_MINUTE[level]) : 0;
     const share = lands + runs * Math.min(MINUTES_MAX, Math.max(0, minutes || 0)), area = AREA[id] ?? (/_(?:arm|leg)$|^(?:head|thorax)$/.test(id) ? id : 'stomach');
     if (share > (areas.get(area)?.share ?? 0)) areas.set(area, { share, id });
   }

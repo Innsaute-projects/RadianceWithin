@@ -100,14 +100,14 @@ export function attachBody({ getContext, currentScope, storage, isReleaseSelecte
       const body = bodyProjection(v, replies), base = from(v, past);
       return { 'bodyState.enabled': true, 'bodyState.regions': body.regions, 'bodyState.organs': body.organs, 'bodyState.trackers': body.trackers, 'bodyState.armor': body.armor, lastUpdate: body.lastUpdate, bodyHistory: bodyHistory(past, { stored: storedBody(base), absorbed: base['bodyState.absorbed'], tail: absorbedTail(base) }), bodyTracking: bodyTracking(v) };
     },
-    // The notice under each reply that hurt the player or left a wound untreated, by the message's number; null while they are off.
+    // The notice under each reply that hurt the player or made a wound worse, by the message's number; null while they are off.
     turns() {
       const v = values(currentScope());
       if (!bodyNotices(v)) return null;
       const chat = getContext().chat, replies = read(chat);
       if (!replies.length) return null;
       const base = from(v, replies);
-      return bodyAlerts(storedBody(base), replies, { absorbed: base['bodyState.absorbed'], tail: absorbedTail(base), written: chat.flatMap((message, index) => isWrittenReply(message) ? [index] : []) });
+      return bodyAlerts(storedBody(base), replies, { absorbed: base['bodyState.absorbed'], tail: absorbedTail(base) });
     },
     dispose: slot.dispose,
   };

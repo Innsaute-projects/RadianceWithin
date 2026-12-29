@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.23 (2026-12-29)
+
+Body State notices come only when something new happened to you, and Planted Seeds follows the arc entries of your lorebook.
+
+- **Body State notices: no more reminders.** A notice comes when a wound is new, gets graver, or something new goes wrong with it: it bleeds, breaks, burns, gets infected or poisoned. Nobody treating it is no reason for another one.
+  - A wound added to a graver one is shown as what it is, not as the graver one again.
+  - Blood is told of below 85%, 70% and 60%, once each until it is back up.
+- **Around 20 wordings no longer warn wrongly.** Among them: "severe headache", "lost consciousness" and "missing a finger" were read as the whole head or hand; "sutured", "in a splint" or "bleeding controlled" were not read as care, and "recovered" not as healed; "risk of infection" and "no internal bleeding" counted as the real thing; somebody else's wound counted as yours; a death undone left its wounds open; "4.2 L" of blood was read as 4.2 mL.
+- **Planted Seeds plants canon events from your lorebook.** When the story is in an arc that has an entry with its events and their days, the story AI is given the next few of them, in order, and plants the first as a seed. Until now it had only its own memory of the canon, because SillyTavern may leave a long arc entry out of a reply.
+  - The arc comes from the status line of the story ("Arc: Arc 2: …"), or from the entry's keys. Events that are over by the story's date, already planted or ended are left out. Once an arc is over, the one that opens next follows.
+  - This costs about 400 tokens, only in replies where fewer than two canon events are on their way. When an event is a day away or less, its seed also carries what the entry says of it, up to about 175 tokens.
+  - It works with entries that list their events with a time, such as "3. **The Market (Day 5, 10:00):** …" or "Day 5: …".
+- **Seeds in play can be opened and edited.** They stay sealed until you press "Open and edit them" on the World State page. Then you can change one, mark it as happened, remove it, or plant one of any kind.
+- **Ended seeds leave the request.** They are named for 12 more messages, so they are not planted again, and then not at all.
+
+Checked with 1,293 automated tests, 15 of them new. The Body State rules were also run on 14,000 random stories, and three older chats show the same notices as before. In a running SillyTavern the arc events were read from a large lorebook, with a real chat, up to the text the story AI would receive. No fresh reply was written with it yet, so how well a model follows the list is not tested.
+
 ## 0.6.22 (2026-12-29)
 
 Your own presets and writing styles can be chosen on the Preset page, and a lost eye no longer warns of death.
