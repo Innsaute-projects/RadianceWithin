@@ -12,9 +12,9 @@ const stages = map => [...map].map(([at, { stage }]) => [at, stage]);
 const stage = line => { const [[, , ...part]] = [[0, 0, ...parseBodyReply(`<Body_Update>\n${line}\n</Body_Update>`).blocks[0].ops]]; return Math.max(...part.map(woundStage)); };
 
 test('Each wound has its stage, and small ones have none', () => {
-  for (const line of ['Left arm: light | none | a shallow cut', 'Left arm: light | bleeding | a cut across the palm', 'Head: light | none | bruised cheek', 'Left arm: healthy', 'Left arm: injured | bandaged, treated | clean dressing', 'Right leg: severe | fracture, treated | splinted']) assert.equal(stage(line), 0, line);
-  for (const line of ['Left arm: injured | bleeding | a cut to the muscle', 'Right arm: injured | none | dislocated shoulder', 'Head: injured | none | jaw knocked loose', 'Left lung: light | none | short of breath', 'Brain: light | none | concussion', 'Left arm: injured | bandaged, bleeding | soaking through']) assert.equal(stage(line), 1, line);
-  for (const line of ['Left arm: severe | bleeding | open to the bone', 'Thorax: light | fracture | one cracked rib', 'Liver: injured | none | bruised badly', 'Abdomen: injured | bleeding | bleeding internally', 'Stomach: injured | poisoned | nightshade', 'Left arm: light | infection | red and hot', 'Left eye: lost', 'Right leg: lost | none | cut off below the knee', 'Left arm: severe | bleeding, treated, healing | slowed']) assert.equal(stage(line), 2, line);
+  for (const line of ['Left arm: light | none | a shallow cut', 'Left arm: light | bleeding | a cut across the palm', 'Head: light | none | bruised cheek', 'Left arm: healthy', 'Left arm: injured | bandaged, treated | clean dressing', 'Right leg: severe | fracture, treated | splinted', 'Left eye: lost | healing | whitened out pupil', 'Left arm: severe | none | healed over, the hand is stiff', 'Left arm: severe | healed | an old scar, long since healed']) assert.equal(stage(line), 0, line);
+  for (const line of ['Left arm: injured | bleeding | a cut to the muscle', 'Right arm: injured | none | dislocated shoulder', 'Head: injured | none | jaw knocked loose', 'Left lung: light | none | short of breath', 'Brain: light | none | concussion', 'Left arm: injured | bandaged, bleeding | soaking through', 'Left eye: lost', 'Left eye: lost | not bleeding | whitened out pupil', 'Left eye: critical | none | blind', 'Left eye: injured | none | swollen shut', 'Right leg: lost | none | cut off below the knee', 'Left arm: lost | fracture | hangs dead']) assert.equal(stage(line), 1, line);
+  for (const line of ['Left arm: severe | bleeding | open to the bone', 'Thorax: light | fracture | one cracked rib', 'Liver: injured | none | bruised badly', 'Abdomen: injured | bleeding | bleeding internally', 'Stomach: injured | poisoned | nightshade', 'Left arm: severe | none | not healed yet', 'Left arm: severe | none | it hasn’t healed', 'Left arm: severe | infection | healed badly', 'Left arm: light | infection | red and hot', 'Left eye: lost | infection | swollen', 'Right leg: lost | infection | a foul stump', 'Left eye: severe | bleeding | cut', 'Left arm: severe | bleeding, treated, healing | slowed']) assert.equal(stage(line), 2, line);
   for (const line of ['Thorax: critical | bleeding | run through', 'Abdomen: critical | treated | stitched, still failing', 'Right leg: lost | bleeding | severed at the thigh', 'Heart: lost']) assert.equal(stage(line), 3, line);
 });
 
@@ -48,6 +48,18 @@ test('Untreated, a serious wound comes back every five replies and a fatal one e
   assert.deepEqual(stages(alerts([reply(0, 'Thorax: critical | treated')])), [[1, 3]]);
   // Only replies count, not your own messages between them.
   assert.deepEqual(stages(alerts([reply(1, 'Left arm: severe | bleeding')], { written: every(14, 2).map(n => n + 1) })), [[2, 2], [12, 2], [22, 2]]);
+});
+
+test('An eye that is lost and does not bleed is told once, whatever the next replies call it, and never as dying', () => {
+  const said = [reply(0, 'Left eye: lost | none | whitened out pupil')], once = alerts(said, { written: every(30) });
+  assert.deepEqual(stages(once), [[1, 1]]);
+  assert.equal(once.get(1).text, 'You can feel your left eye trying to refuse your commands.');
+  assert.deepEqual(stages(alerts([reply(0, 'Left eye: lost | bleeding | torn'), reply(1, 'Left eye: lost | not bleeding | an empty socket')], { written: every(30) })), [[1, 3]]);
+  // Told again and again, and by other levels in between.
+  assert.deepEqual(stages(alerts(every(12).map(n => reply(n, `Left eye: ${['lost | none', 'severe | none', 'critical | healing'][n % 3]} | whitened out pupil`)))), [[1, 1]]);
+  // It opens up again, or it is a new eye that is lost.
+  assert.deepEqual(stages(alerts([reply(0, 'Left eye: lost'), reply(3, 'Left eye: lost | infection | hot')], { written: every(5) })), [[1, 1], [4, 2]]);
+  assert.deepEqual(stages(alerts([reply(0, 'Left eye: lost'), reply(3, 'Left eye: healthy'), reply(4, 'Left eye: lost')], { written: every(5) })), [[1, 1], [5, 1]]);
 });
 
 test('A reply has one notice, for the worst wound that is open', () => {

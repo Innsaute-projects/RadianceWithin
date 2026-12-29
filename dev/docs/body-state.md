@@ -122,10 +122,11 @@ Verification for the current revision is recorded in [validation.md](validation.
 
 - `ui/body-alerts.js` finds them, `ui/body-notice.js` writes the notice, `host-character-state.js` puts it right below the rival notices and above every other one. One for a reply, for the gravest open wound. The story AI is asked for nothing more, apart from the word poison in the list of conditions.
 - `woundStage(id, record)` sorts a wound:
-  - Stage 1: an Injured region, light trouble in an organ, blood below 85%.
-  - Stage 2: a Severe region or organ, an Injured organ, a fracture, an infection, poison, bleeding inside, a part that is lost, blood below 70%.
+  - Stage 1: an Injured region, light trouble in an organ, a part that is lost or a wounded eye without bleeding, infection or poison, blood below 85%.
+  - Stage 2: a Severe region or organ, an Injured organ, a fracture, an infection, poison, bleeding inside, a lost part that is infected or poisoned, blood below 70%.
   - Stage 3: anything Critical, a part that is lost and still bleeds, a vital organ that is lost, blood below 60%.
-  - A Lightly injured region stays silent, and so does a wound that is treated and no longer bleeds, unless it is Critical.
+  - A Lightly injured region stays silent, and so does a wound that is treated and no longer bleeds, unless it is Critical, and one whose note says that it has healed or scarred over.
+- A part that was lost before and is called lost again after another level is no news (`gone`), until it was healthy in between.
 - A notice comes when a wound is new or gets worse. While nobody treats it, stage 2 returns after 5 replies and stage 3 after 2 (`REMIND_AFTER`). Blood loss is only told of again while something bleeds.
 - `BODY_SAYINGS` holds every line with what it needs (a limb, an organ, a break, poison, …). The line fits the wound and is never the same twice in a row. New lines go at the end of a list.
 - `native-body.js` projects them (`bodyNotices(values)`) from the same reports as the page, so a swipe, an edit or a deleted reply changes or removes its notice.

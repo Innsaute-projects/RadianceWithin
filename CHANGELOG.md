@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.22 (2026-12-29)
+
+Your own presets and writing styles can be chosen on the Preset page, and a lost eye no longer warns of death.
+
+- **Your own presets are in the list.** A preset imported in Dev mode was put in use, but the Preset page listed only the built-in ones. Now the built-in ones come first, then a line, then your own. Dev mode's list has the same line.
+- **Writing styles have a list of their own**, laid out the same way. A preset brings its own style, and you can use another one with it after. Choosing another preset brings that one's own style again.
+  - A preset imported without a style file keeps the style in use at that moment, so it adds none to the list.
+  - The token sizes, the Reader and "In use" show the preset with the style that is really sent.
+- **Body State notices:** a lost eye or limb was brought up every five replies until it was treated, with lines such as "You feel like you could die at any moment", even when it did not bleed. Now it is told once, as a light notice. The same goes for any wound of an eye.
+  - When it bleeds, gets infected or is poisoned, it warns as before.
+  - A wound whose note says it has healed or scarred over is not brought up any more.
+
+Checked with 1,278 automated tests, five of them new, and on computer and phone widths. In a running SillyTavern the lists, switching to another writing style and back were tried with an imported preset, and the assembled story request held the chosen style and none of the other. The notices were checked by the automated tests and by replaying three older chats, not with fresh replies.
+
 ## 0.6.21 (2026-12-28)
 
 Blood, Stamina and Mana now follow what happens to you.

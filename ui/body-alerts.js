@@ -23,19 +23,28 @@ const INSIDE = /\binternal(?:ly)?\b[^.;]*\bbleed|\bbleed\w*\b[^.;]*\b(?:inside|i
 // 0 nothing to tell, 1 worth knowing, 2 serious, 3 it can kill within days or hours.
 export function woundStage({ kind, id, severity, conditions = [], note = '' }) {
   const has = condition => conditions.includes(condition);
-  if (severity === 'critical') return 3;
-  if (severity === 'lost') return VITAL.has(id) || has('bleeding') ? 3 : tended(conditions) ? 0 : 2;
-  if (!(RANK[severity] > 0) || tended(conditions)) return 0;
-  if (severity === 'severe' || ['fracture', 'infection', 'poisoned'].some(has)) return 2;
+  // A part that is gone, or an eye that is blind, kills nobody by itself: it is told once.
+  if ((severity === 'lost' && !VITAL.has(id)) || (EYE.test(id) && RANK[severity] > 0)) {
+    if (!['bleeding', 'infection', 'poisoned'].some(has)) return tended(conditions) ? 0 : 1;
+    if (severity === 'lost' && has('bleeding')) return 3;
+  }
+  if (severity === 'critical' || (severity === 'lost' && VITAL.has(id))) return 3;
+  if (!(RANK[severity] > 0) || tended(conditions) || healed(conditions, note)) return 0;
+  if (['severe', 'lost'].includes(severity) || ['fracture', 'infection', 'poisoned'].some(has)) return 2;
   if (severity === 'injured') return kind === 'organs' || INSIDE.test(note) ? 2 : 1;
   return kind === 'organs' ? 1 : 0;
 }
+const EYE = /_eye$/;
+// An old wound that has closed, told in its note: "healed over", "scarred", and not "not healed yet".
+const HEALED = /\bhealed\b|\bscarred\b|\bscar tissue\b|\bcauteri[sz]ed\b/i, UNHEALED = /\b(?:not|never|hardly|barely|nearly|almost|half|partly|partially|\w+n[’']?t)\b[^.;,]{0,20}\b(?:healed|scarred|cauteri[sz]ed)\b/i;
+const healed = (conditions, note) => !HARM.some(id => conditions.includes(id)) && HEALED.test(note) && !UNHEALED.test(note);
 // Looked after, and it does not bleed any more.
 const tended = conditions => !conditions.includes('bleeding') && CARE.some(id => conditions.includes(id));
 const bloodOf = view => { const blood = bloodTracker(view); return blood?.max > 0 ? blood.value / blood.max : 1; };
 const bloodStage = share => BLOOD_BELOW.find(([below]) => share < below)?.[1] ?? 0;
 // Worse than it was: a graver level, or something new wrong with it. Tags of care that a reply leaves out make no wound worse.
-const worse = (now, was) => (RANK[now.severity] ?? 0) > (RANK[was?.severity] ?? 0) || HARM.some(id => now.conditions.includes(id) && !was?.conditions.includes(id));
+// A part that was gone before (gone) and is called lost again after another level is no news either.
+const worse = (now, was, gone) => (!(gone && now.severity === 'lost') && (RANK[now.severity] ?? 0) > (RANK[was?.severity] ?? 0)) || HARM.some(id => now.conditions.includes(id) && !was?.conditions.includes(id));
 
 // ------------------------------------------------------------------ wording --
 // Every wording, and what it needs: words that must all be true of the wound, with | between ways to meet it.
@@ -86,7 +95,7 @@ export function bodyAlerts(stored, replies, { absorbed = [], tail = null, writte
   // The replies the author's record already holds happened to a body told from them alone; the record goes on from there.
   const taken = counted.findLast(({ counts }) => counts === 'taken')?.reply.index ?? -1, byPlace = new Map();
   for (const { reply, counts } of counted) { if (!byPlace.has(reply.index)) byPlace.set(reply.index, []); byPlace.get(reply.index).push({ reply, counts }); }
-  const now = bodyCopy(stored && typeof stored === 'object' ? stored : storedBody({})), heard = new Map(), told = new Set();
+  const now = bodyCopy(stored && typeof stored === 'object' ? stored : storedBody({})), heard = new Map(), told = new Set(), gone = new Set();
   let view = taken < 0 ? now : bodyCopy(storedBody({})), count = 0, last = 0;
   for (const index of [...new Set([...written, ...byPlace.keys()])].sort((a, b) => a - b)) {
     count++;
@@ -95,7 +104,8 @@ export function bodyAlerts(stored, replies, { absorbed = [], tail = null, writte
     for (const { reply, counts } of news ?? []) { if (view !== now) applyBodyReply(view, reply); if (counts === true) applyBodyReply(now, reply); }
     if (!news && !told.size) continue;
     const parts = partsOf(view), share = bloodOf(view), lost = bloodStage(share), open = parts.map(part => ({ ...part, stage: woundStage(part) })).filter(part => part.stage > 0);
-    const fresh = news ? open.filter(part => worse(part, before.parts.get(key(part)))) : [];
+    const fresh = news ? open.filter(part => worse(part, before.parts.get(key(part)), gone.has(key(part)))) : [];
+    if (news) for (const part of parts) if (part.severity === 'lost') gone.add(key(part)); else if (part.severity === 'healthy') gone.delete(key(part));
     for (const part of fresh) told.add(key(part));
     for (const id of told) if (!open.some(part => key(part) === id)) told.delete(id);
     // What a reply told of and nobody has looked after yet; a critical wound that is being treated needs no reminding.
